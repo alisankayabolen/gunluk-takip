@@ -110,6 +110,16 @@ details.ac .bd li{margin-bottom:6px}
 </style>
 </head>
 <body>
+<noscript>
+  <div style="max-width:480px;margin:0 auto;padding:22px">
+    <div style="background:#2a1a12;border:1px solid #f0a24b66;border-radius:16px;padding:18px;color:#f3e7d8">
+      <b style="display:block;font-size:17px;margin-bottom:8px">Sayfa bu uygulamada çalışmaz</b>
+      Uygulama JavaScript ile çalışıyor, bu görüntüleyicide JavaScript kapalı.
+      <div style="margin-top:12px">Dosyayı Chrome ile aç: <b>Dosyalarım → dosyaya uzun bas → Birlikte aç → Chrome</b>.
+      İndirmek yerine doğrudan adresten açmak daha sağlıklı, verilerin kaybolmaz.</div>
+    </div>
+  </div>
+</noscript>
 <div id="app">
   <header><h1 id="hd">Günlük Takip</h1><div class="sub" id="hdsub"></div></header>
   <main id="view"></main>
@@ -123,7 +133,16 @@ var KEY='sigara-regl-v1';
 var VAR={goal:12,perPack:20,packPrice:95,cur:'₺',cycle:28,plen:5,period:true,motive:'data',intent:'takip'};
 var S={cigs:[],sleeps:[],periods:[],tags:{},set:Object.assign({},VAR)};
 try{var raw=localStorage.getItem(KEY);if(raw){var p=JSON.parse(raw);S=Object.assign(S,p);S.set=Object.assign({},VAR,p.set||{})}}catch(e){}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){KAYIT=false}}
+var KAYIT=true;
+try{localStorage.setItem('__test__','1');localStorage.removeItem('__test__')}catch(e){KAYIT=false}
+function uyariHtml(){
+  return '<div class="card" style="border-color:#f0a24b66;background:#241a12">'+
+    '<b style="display:block;margin-bottom:6px">Veriler kaydedilmiyor</b>'+
+    '<div class="muted" style="color:#e4d6c6">Uygulama indirilmiş dosya olarak açıldığı için tarayıcı kayıt izni vermiyor; '+
+    'sayfayı kapatınca girdiklerin silinir. Uygulamayı indirmek yerine adresinden aç, '+
+    'sonra Chrome menüsünden <b>Ana ekrana ekle</b> de.</div></div>';
+}
 
 /* ---------- yardımcılar ---------- */
 var MS=86400000, AY=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
@@ -326,11 +345,11 @@ var calRef=new Date();
 var TAGS=['Kramp','Baş ağrısı','Şişkinlik','Yorgunluk','Sinirli','Keyifli','Uykusuz','İştah'];
 
 function render(){
-  var v=document.getElementById('view');
-  if(TAB==='sigara')v.innerHTML=viewSigara();
-  else if(TAB==='regl')v.innerHTML=viewRegl();
-  else if(TAB==='ozet')v.innerHTML=viewOzet();
-  else v.innerHTML=viewAyar();
+  var v=document.getElementById('view'),u=KAYIT?'':uyariHtml();
+  if(TAB==='sigara')v.innerHTML=u+viewSigara();
+  else if(TAB==='regl')v.innerHTML=u+viewRegl();
+  else if(TAB==='ozet')v.innerHTML=u+viewOzet();
+  else v.innerHTML=u+viewAyar();
   document.getElementById('hd').textContent=
     TAB==='sigara'?'Sigara':TAB==='regl'?'Regl':TAB==='ozet'?'Özet':'Ayarlar';
   var b=bugun();
