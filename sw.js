@@ -1,5 +1,5 @@
-const C='gunluk-v1';
-const SHELL=['./','./index.html','./manifest.webmanifest','./icon.svg','./icon-192.png'];
+const C='gunluk-v2';
+const SHELL=['./','./index.html','./manifest.webmanifest','./icon.svg'];
 self.addEventListener('install',function(e){
   e.waitUntil(caches.open(C).then(function(c){return c.addAll(SHELL)}).then(function(){return self.skipWaiting()}).catch(function(){}));
 });
