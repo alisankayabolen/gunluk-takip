@@ -332,9 +332,7 @@ function metronomSheet(){
    '<button class="btn" id="mt_btn" onclick="metToggle()">Başlat</button>'+
    '<button class="btn ghost" style="margin-top:8px" onclick="metTap()">Elle vurarak tempo bul</button>'+
    '<div class="tiny" style="margin-top:6px">Aklındaki ya da çalan parçanın ritmine göre bu düğmeye üst üste birkaç kez bas; aradaki süreden temposunu hesaplayıp BPM\u2019yi ona ayarlar. Kulaktan bildiğin bir tempoyu sayıya çevirmek için.</div>'+
-   '<div class="tiny" style="margin-top:8px">Seans kaydederken parçanın yanındaki BPM kutusuna bu tempoyu yazarsan ilerlemeyi takip eder.</div>');
-  var s=document.querySelector('.sheet');
-  if(s)s.onclick=function(e){if(e.target===s){metDur();s.remove()}};
+   '<div class="tiny" style="margin-top:8px">Seans kaydederken parçanın yanındaki BPM kutusuna bu tempoyu yazarsan ilerlemeyi takip eder.</div>',metDur);
 }
 function metAdim(d){metBpm(MBPM+d,1)}
 function metSifirla(){metBpm(MVARSAY,1);TAPS=[];toast(MVARSAY+' BPM')}
@@ -378,7 +376,7 @@ function metToggle(){
 function metDur(){if(MET){clearInterval(MET);MET=null}}
 
 /* ---------- müzik: akort ---------- */
-var AK=null,AKSTREAM=null,AKREF=null,AKHZ=440;
+var AK=null,AKSTREAM=null,AKREF=null,AKHZ=440,AKVOL=0.55;
 var NOTA=['Do','Do#','Re','Re#','Mi','Fa','Fa#','Sol','Sol#','La','La#','Si'];
 function akortSheet(){
   sheet('<h3>Akort</h3>'+
@@ -396,22 +394,31 @@ function akortSheet(){
      [['Sol',196.00],['Re',293.66],['La',440.00],['Mi',659.25]].map(function(x){
        return '<button class="tur" onclick="refSes('+x[1]+',this)"><span>🎻</span>'+x[0]+'</button>'}).join('')+
    '</div>'+
-   '<button class="btn ghost" style="margin-top:10px" onclick="refSes(0)">Sesi kes</button>'+
-   '<div class="tiny" style="margin-top:10px">Keman telleri sol-re-la-mi. Yayla uzun ve tek tel çal; ibre ortada ve yeşilse tel yerinde.</div>');
-  var s=document.querySelector('.sheet');
-  if(s)s.onclick=function(e){if(e.target===s){akortDur();refSes(0);s.remove()}};
+   '<label class="f" style="margin-top:10px"><span>Referans ses seviyesi</span>'+
+   '<input type="range" min="10" max="100" value="'+Math.round(AKVOL*100)+'" oninput="akVol(this.value)" style="width:100%"></label>'+
+   '<button class="btn ghost" onclick="refSes(0)">Sesi kes</button>'+
+   '<div class="tiny" style="margin-top:10px">Keman telleri sol-re-la-mi. Yayla uzun ve tek tel çal; ibre ortada ve yeşilse tel yerinde.</div>',
+   function(){akortDur();refSes(0)});
 }
 function refSes(hz,el){
   var c=actx();if(!c)return;
-  if(AKREF){try{AKREF.o.stop()}catch(e){}AKREF=null}
+  if(AKREF){try{AKREF.o.stop()}catch(e){}try{if(AKREF.o2)AKREF.o2.stop()}catch(e){}AKREF=null}
   if(!hz)return;
   if(c.state==='suspended')c.resume();
   var o=c.createOscillator(),g=c.createGain();
-  o.type='sine';o.frequency.value=hz;
+  o.type='triangle';o.frequency.value=hz;
+  var o2=c.createOscillator(),g2=c.createGain();
+  o2.type='sine';o2.frequency.value=hz*2;
+  g2.gain.value=0.3;
   g.gain.setValueAtTime(0.0001,c.currentTime);
-  g.gain.exponentialRampToValueAtTime(0.22,c.currentTime+0.05);
-  o.connect(g);g.connect(c.destination);o.start();
-  AKREF={o:o,g:g};
+  g.gain.exponentialRampToValueAtTime(Math.max(0.05,Math.min(1,AKVOL)),c.currentTime+0.05);
+  o.connect(g);o2.connect(g2);g2.connect(g);g.connect(c.destination);
+  o.start();o2.start();
+  AKREF={o:o,o2:o2,g:g,hz:hz};
+}
+function akVol(v){
+  AKVOL=Math.max(0.05,Math.min(1,v/100));
+  if(AKREF){try{AKREF.g.gain.setTargetAtTime(AKVOL,actx().currentTime,0.02)}catch(e){}}
 }
 function akortToggle(){
   var b=document.getElementById('ak_btn');

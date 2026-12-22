@@ -230,11 +230,41 @@ function alarmKur(){
     (function(x){
       TIMERS[x.id]=setTimeout(function(){
         delete TIMERS[x.id];
-        bildirimGoster('Günlük Takip',x.t,x.id);
-        if(navigator.vibrate)navigator.vibrate([120,70,120]);
+        alarmCal(x);
       },Math.min(x.alarm-simdi,2147483000));
     })(x);
   }
+}
+function alarmSesi(){
+  var c=actx&&actx();if(!c)return false;
+  try{
+    if(c.state==='suspended')c.resume();
+    var t=c.currentTime;
+    for(var i=0;i<4;i++){
+      var o=c.createOscillator(),g=c.createGain(),b=t+i*0.42;
+      o.type='sine';
+      o.frequency.setValueAtTime(880,b);
+      o.frequency.setValueAtTime(1320,b+0.13);
+      g.gain.setValueAtTime(0.0001,b);
+      g.gain.exponentialRampToValueAtTime(0.8,b+0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001,b+0.33);
+      o.connect(g);g.connect(c.destination);o.start(b);o.stop(b+0.35);
+    }
+    return true;
+  }catch(e){return false}
+}
+function alarmCal(x){
+  alarmSesi();
+  bildirimGoster('Günlük Takip',x.t,x.id);
+  if(navigator.vibrate)try{navigator.vibrate([250,120,250])}catch(e){}
+  sheet('<h3>⏰ Hatırlatma</h3><div style="font-size:18px;margin-bottom:16px">'+esc(x.t)+'</div>'+
+    '<button class="btn" onclick="kapatSheet()">Tamam</button>'+
+    '<button class="btn ghost" style="margin-top:8px" onclick="ertele(\''+x.id+'\',10)">10 dakika sonra tekrar</button>');
+}
+function ertele(id,dk){
+  var it=plan().items.filter(function(y){return y.id===id})[0];
+  if(it){it.alarm=Date.now()+dk*60000;save()}
+  kapatSheet();render();alarmKur();toast(dk+' dakika sonra tekrar');
 }
 function alarmSheet(id){
   var it=plan().items.filter(function(x){return x.id===id})[0];if(!it)return;
@@ -242,9 +272,13 @@ function alarmSheet(id){
   sheet('<h3>Hatırlatıcı</h3><div class="muted" style="margin:-8px 0 12px">'+it.t+'</div>'+
     '<label class="f"><span>Saat</span><input type="time" id="a_saat" value="'+va+'"></label>'+
     '<button class="btn" style="margin-bottom:8px" onclick="alarmKaydet(\''+id+'\')">Uygulama içi hatırlat</button>'+
-    '<button class="btn ghost" style="margin-bottom:8px" onclick="alarmTakvim(\''+id+'\')">📅 Telefonun takvimine ekle</button>'+
+    '<button class="btn ghost" style="margin-bottom:8px" onclick="alarmGoogle(\''+id+'\')">📅 Takvimde aç ve kaydet</button>'+
+    '<button class="btn ghost" style="margin-bottom:8px" onclick="alarmTakvim(\''+id+'\')">⬇︎ Takvim dosyası indir (.ics)</button>'+
     (it.alarm?'<button class="btn ghost" style="color:#e8637f" onclick="alarmKaldir(\''+id+'\')">Hatırlatıcıyı kaldır</button>':'')+
-    '<div class="tiny" style="margin-top:10px">Uygulama içi hatırlatma yalnızca uygulama açıkken ya da arka planda dururken çalışır. Uygulama kapalıyken de çalsın istiyorsan takvime ekle: telefonun kendi alarmı çalar.</div>');
+    '<div class="tiny" style="margin-top:10px">Uygulama içi hatırlatma yalnızca uygulama açıkken çalışır; o sırada ses çıkarır ve ekranda kalıcı uyarı gösterir. '+
+    'Uygulama kapalıyken de çalması için takvim gerekir. Web sayfası telefonun takvimine doğrudan yazamaz: '+
+    '\u201cTakvimde aç\u201d düğmesi Google Takvim\u2019i önceden doldurulmuş olarak açar, tek dokunuşla kaydedersin. '+
+    'Apple Takvim kullanıyorsan .ics dosyasını indir, sonra Dosyalar uygulamasından dosyaya dokunup \u201cTakvime Ekle\u201d de.</div>');
 }
 function alarmSaati(id){
   var v=document.getElementById('a_saat').value;if(!v)return null;
@@ -287,10 +321,27 @@ function alarmTakvim(id){
   it.alarm=ts;save();kapatSheet();render();alarmKur();
   icsIndir('hatirlatici.ics',icsMetni(it.t,ts,false));
 }
+function gTakvimAc(baslik,ts,gunluk){
+  function z(n){return n<10?'0'+n:''+n}
+  function f(d){d=new Date(d);return d.getUTCFullYear()+z(d.getUTCMonth()+1)+z(d.getUTCDate())+'T'+
+    z(d.getUTCHours())+z(d.getUTCMinutes())+'00Z'}
+  var u='https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent(baslik)+
+    '&dates='+f(ts)+'/'+f(ts+15*60000)+'&details='+encodeURIComponent('Günlük Takip hatırlatması');
+  if(gunluk)u+='&recur='+encodeURIComponent('RRULE:FREQ=DAILY');
+  try{window.open(u,'_blank')}catch(e){location.href=u}
+}
+function alarmGoogle(id){
+  var ts=alarmSaati(id),it=plan().items.filter(function(x){return x.id===id})[0];
+  if(!ts||!it)return;
+  it.alarm=ts;save();kapatSheet();render();alarmKur();
+  gTakvimAc(it.t,ts,false);
+}
 function gunSonuTakvim(){
   var v=S.set.gunSonu||'21:30',a=v.split(':'),d=new Date();
   d.setHours(+a[0],+a[1],0,0);if(d.getTime()<Date.now())d=new Date(d.getTime()+MS);
-  icsIndir('gun-sonu-hatirlatma.ics',icsMetni('Günlük plan: kalanları gözden geçir',d.getTime(),true));
+  sheet('<h3>Gün sonu hatırlatması</h3><div class="muted" style="margin:-8px 0 14px">Her gün '+v+' için telefonun takvimine tekrarlayan bir kayıt.</div>'+
+    '<button class="btn" style="margin-bottom:8px" onclick="kapatSheet();gTakvimAc(\'Günlük plan: kalanları gözden geçir\','+d.getTime()+',true)">📅 Takvimde aç ve kaydet</button>'+
+    '<button class="btn ghost" onclick="kapatSheet();icsIndir(\'gun-sonu-hatirlatma.ics\',icsMetni(\'Günlük plan: kalanları gözden geçir\','+d.getTime()+',true))">⬇︎ .ics dosyası indir</button>');
 }
 function gunSonuMu(){
   var v=(S.set.gunSonu||'21:30').split(':'),d=new Date();
@@ -299,6 +350,7 @@ function gunSonuMu(){
 
 
 /* --- plan --- */
+var PGORUNUM='liste',PARAMA='',PARAMA_ACIK=false;
 function viewPlan(){
   var k=pgun(),p=plan(k),bgn=ymd(new Date()),d=fromYmd(k);
   var etiket=k===bgn?'Bugün':k===ertesi(bgn)?'Yarın':k===ymd(new Date(Date.now()-MS))?'Dün':
@@ -308,7 +360,22 @@ function viewPlan(){
     '<button class="btn sm ghost" onclick="gunKaydir(-1)">‹</button>'+
     '<div style="text-align:center"><b style="font-size:17px">'+etiket+'</b>'+
       '<div class="tiny">'+GUN[(d.getDay()+6)%7]+' · '+d.getDate()+' '+AY[d.getMonth()]+'</div></div>'+
-    '<button class="btn sm ghost" onclick="gunKaydir(1)">›</button></div>';
+    '<button class="btn sm ghost" onclick="gunKaydir(1)">›</button></div>'+
+    '<div class="row" style="gap:6px;margin-bottom:12px">'+
+      '<button class="btn sm ghost" style="flex:1" onclick="gorunumDegis()">'+(PGORUNUM==='liste'?'📅 Takvim':'📝 Liste')+'</button>'+
+      '<button class="btn sm ghost" style="flex:1" onclick="aramaAc()">🔍 Ara</button>'+
+      (k!==bgn?'<button class="btn sm ghost" style="flex:1" onclick="PGUN=null;render()">Bugüne dön</button>':'')+
+    '</div>';
+  if(PARAMA_ACIK){
+    html+='<input id="p_ara" placeholder="Maddelerde ve notlarda ara" value="'+esc(PARAMA)+'" '+
+      'oninput="PARAMA=this.value;aramaCiz()" style="margin-bottom:10px">'+
+      '<div id="p_sonuc"></div>';
+  }
+  html+='</div>';
+
+  if(PGORUNUM==='takvim')return html+takvimHtml();
+
+  html+='<div class="card">';
   if(p.items.length)html+='<div class="tiny" style="margin-bottom:8px">'+bitti+'/'+p.items.length+' tamam'+
     (kal.length?' · '+kal.length+' kaldı':' · hepsi bitti 🎉')+'</div>'+
     '<div style="height:6px;background:var(--card2);border-radius:99px;overflow:hidden;margin-bottom:6px">'+
@@ -324,23 +391,16 @@ function viewPlan(){
       '<div class="ops">'+
         '<button onclick="maddeYildiz(\''+x.id+'\')">'+(x.yildiz?'★':'☆')+'</button>'+
         '<button onclick="alarmSheet(\''+x.id+'\')">⏰</button>'+
-        '<button onclick="maddeAktar(\''+x.id+'\')">→</button>'+
+        '<button onclick="maddeAktar(\''+x.id+'\')" title="yarına aktar">↗</button>'+
         '<button onclick="maddeSil(\''+x.id+'\')">✕</button>'+
       '</div></div>';
   }).join('');
   html+='<div class="yeni"><input id="p_yeni" placeholder="Yeni madde" onkeydown="if(event.key===\'Enter\')maddeEkle()">'+
     '<button onclick="maddeEkle()">+</button></div>';
-  if(kal.length>1)html+='<button class="btn ghost sm" style="width:100%;margin-top:10px" onclick="hepsiniAktar()">Kalan '+kal.length+' maddeyi yarına aktar</button>';
+  if(kal.length>1)html+='<button class="btn ghost sm" style="width:100%;margin-top:10px" onclick="hepsiniAktar()">Kalan '+kal.length+' maddeyi yarına aktar ↗</button>';
   html+='</div>';
 
-  if(k===bgn&&gunSonuMu()&&kal.length)
-    html+='<div class="card" style="border-color:#f0a24b55;background:#201a12"><h2>Gün sonu</h2>'+
-      '<div style="font-size:15px;margin-bottom:10px">Bugünden '+kal.length+' madde kaldı: '+
-      esc(kal.slice(0,3).map(function(x){return x.t}).join(', '))+(kal.length>3?' ve diğerleri':'')+'.</div>'+
-      '<button class="btn" onclick="hepsiniAktar()">Hepsini yarına aktar</button>'+
-      '<div class="tiny" style="margin-top:8px">Bitmeyen madde bir eksiklik değil, çoğu zaman günün gerçekçi olmayan tarafı. Aktarılan maddede kaçıncı kez ertelendiği görünür.</div></div>';
-
-  html+='<div class="card"><h2>Not</h2>'+
+  html+='<div class="card"><h2>Günün notu</h2>'+
     '<div class="tb">'+
       '<button onclick="bicim(\'bold\')"><b>B</b></button>'+
       '<button onclick="bicim(\'italic\')"><i>I</i></button>'+
@@ -367,11 +427,60 @@ function viewPlan(){
     }).join('');
   }
   html+='</div>';
-
-  html+='<div class="card"><h2>Hatırlatma</h2>'+
-    '<div class="muted" style="font-size:14px">Tarayıcı, uygulama kapalıyken saatli bildirim gönderemiyor. Gün sonunda telefonun kendi alarmıyla hatırlatılsın istersen takvimine her gün tekrarlayan bir kayıt ekleyebilirsin.</div>'+
-    '<button class="btn" style="margin-top:10px" onclick="gunSonuTakvim()">📅 Gün sonu hatırlatmasını takvime ekle ('+(S.set.gunSonu||'21:30')+')</button></div>';
+  html+='<div class="tiny" style="margin:0 2px 4px">Uygulama kapalıyken bildirim gönderilemiyor. '+
+    '<button class="tiny" style="color:var(--smoke);text-decoration:underline" onclick="gunSonuTakvim()">Gün sonu hatırlatmasını telefonun takvimine kur</button> ('+(S.set.gunSonu||'21:30')+')</div>';
   return html;
+}
+function gorunumDegis(){PGORUNUM=PGORUNUM==='liste'?'takvim':'liste';render()}
+function takvimHtml(){
+  var k=pgun(),d=fromYmd(k),y=d.getFullYear(),m=d.getMonth(),bgn=ymd(new Date());
+  var ilk=new Date(y,m,1),bas=(ilk.getDay()+6)%7,sonG=new Date(y,m+1,0).getDate();
+  var html='<div class="card"><div class="row" style="margin-bottom:12px">'+
+    '<button class="btn sm ghost" onclick="takvimAy(-1)">‹</button><b>'+AY[m]+' '+y+'</b>'+
+    '<button class="btn sm ghost" onclick="takvimAy(1)">›</button></div><div class="cal">'+
+    GUN.map(function(g){return '<div class="hd">'+g+'</div>'}).join('');
+  for(var i=0;i<bas;i++)html+='<div class="cd out"></div>';
+  for(var g2=1;g2<=sonG;g2++){
+    var kk=ymd(new Date(y,m,g2)),pp=S.plan[kk],
+        it=pp&&pp.items?pp.items:[],kalan=it.filter(function(x){return !x.ok}).length,
+        notVar=pp&&((pp.not&&pp.not.replace(/<[^>]*>/g,'').trim())||(pp.medya&&pp.medya.length));
+    var cls='cd'+(kk===bgn?' today':'')+(kk===k?' per':'');
+    html+='<button class="'+cls+'" onclick="takvimGun(\''+kk+'\')">'+g2+
+      (it.length?'<s>'+(kalan?kalan:'✓')+'</s>':(notVar?'<s>·</s>':''))+'</button>';
+  }
+  html+='</div><div class="legend">'+
+    '<span><i class="dot" style="background:var(--period)"></i>seçili gün</span>'+
+    '<span><i class="dot" style="background:var(--smoke)"></i>kalan madde sayısı</span>'+
+    '<span>✓ o günün maddeleri bitmiş</span></div>'+
+    '<div class="tiny" style="margin-top:8px">İleri bir güne dokunup oraya madde ya da not bırakabilirsin.</div></div>';
+  return html;
+}
+function takvimAy(n){var d=fromYmd(pgun());d.setDate(1);d.setMonth(d.getMonth()+n);PGUN=ymd(d);render()}
+function takvimGun(k){PGUN=k;PGORUNUM='liste';render()}
+function aramaAc(){PARAMA_ACIK=!PARAMA_ACIK;if(!PARAMA_ACIK)PARAMA='';render();
+  if(PARAMA_ACIK){var el=document.getElementById('p_ara');if(el)el.focus();aramaCiz()}}
+function aramaCiz(){
+  var kutu=document.getElementById('p_sonuc');if(!kutu)return;
+  var q=(PARAMA||'').toLocaleLowerCase('tr');
+  if(q.length<2){kutu.innerHTML='<div class="tiny">En az iki harf yaz.</div>';return}
+  var bulgu=[],k,i;
+  for(k in S.plan){
+    var p=S.plan[k],it=(p.items||[]);
+    for(i=0;i<it.length;i++)if((it[i].t||'').toLocaleLowerCase('tr').indexOf(q)>=0)
+      bulgu.push([k,(it[i].ok?'✓ ':'• ')+it[i].t]);
+    var dz=(p.not||'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();
+    if(dz.toLocaleLowerCase('tr').indexOf(q)>=0){
+      var yer=dz.toLocaleLowerCase('tr').indexOf(q);
+      bulgu.push([k,'📝 …'+dz.slice(Math.max(0,yer-30),yer+60)+'…']);
+    }
+  }
+  bulgu.sort(function(a,b){return a[0]<b[0]?1:-1});
+  if(!bulgu.length){kutu.innerHTML='<div class="tiny">Sonuç yok.</div>';return}
+  kutu.innerHTML=bulgu.slice(0,25).map(function(b){
+    var d=fromYmd(b[0]);
+    return '<div class="hist" onclick="takvimGun(\''+b[0]+'\')"><span>'+esc(b[1])+
+      '<div class="tiny">'+d.getDate()+' '+AY[d.getMonth()]+' '+d.getFullYear()+'</div></span><span class="tiny">›</span></div>';
+  }).join('')+(bulgu.length>25?'<div class="tiny">'+(bulgu.length-25)+' sonuç daha var, aramayı daralt.</div>':'');
 }
 function esc(s){return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
 function gunKaydir(n){var d=fromYmd(pgun());d.setDate(d.getDate()+n);PGUN=ymd(d);render()}
