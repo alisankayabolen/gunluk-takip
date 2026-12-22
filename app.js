@@ -677,8 +677,20 @@ function viewAyar(){
    '<div class="tiny" style="margin-top:10px">Veriler yalnızca bu tarayıcıda saklanır, hiçbir yere gönderilmez. Telefon değiştirirken yedek al. Yedek metinleri, maddeleri ve sayıları kapsar; fotoğraf ve ses kayıtları cihazda ayrı bir alanda durur, yedeğe girmez.</div></div>'+
    izinKart();
 }
+function iosMu(){
+  try{return /iPad|iPhone|iPod/.test(navigator.userAgent)||
+    (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)}catch(e){return false}
+}
+function anaEkrandaMi(){
+  try{return window.navigator.standalone===true||
+    (window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)}catch(e){return false}
+}
 function izinKart(){
-  return '<div class="card"><h2>İzinler</h2>'+
+  var uyari='';
+  if(iosMu()&&!anaEkrandaMi())uyari='<div class="note" style="margin-bottom:10px"><b>iPhone\u2019da önce ana ekrana ekle</b>'+
+    'Safari sekmesinde bildirim izni istenemiyor ve kayıtlar yedi gün kullanılmazsa silinebiliyor. '+
+    'Safari\u2019de paylaş düğmesi → Ana Ekrana Ekle dedikten sonra uygulamayı o simgeden aç; bildirim orada sorulur, veriler de kalıcı olur.</div>';
+  return '<div class="card"><h2>İzinler</h2>'+uyari+
    '<div class="it"><div class="tx">Bildirim<div class="mt" id="iz_b">kontrol ediliyor…</div></div>'+
      '<div class="ops"><button class="btn sm ghost" onclick="izinIste(\'bildirim\')">Aç</button></div></div>'+
    '<div class="it"><div class="tx">Mikrofon<div class="mt" id="iz_m">kontrol ediliyor…</div></div>'+
@@ -693,8 +705,9 @@ function izinKart(){
 function izinYaz(id,metin){var el=document.getElementById(id);if(el)el.textContent=metin}
 function izinDurumlari(){
   var ad={granted:'verildi',denied:'reddedildi',prompt:'henüz sorulmadı',default:'henüz sorulmadı'};
-  try{izinYaz('iz_b',('Notification' in window)?(ad[Notification.permission]||Notification.permission):'bu tarayıcıda yok')}
-  catch(e){izinYaz('iz_b','bu tarayıcıda yok')}
+  var yok=iosMu()?'iPhone\u2019da yalnızca ana ekrana eklenmiş uygulamada çalışır':'bu tarayıcıda yok';
+  try{izinYaz('iz_b',('Notification' in window)?(ad[Notification.permission]||Notification.permission):yok)}
+  catch(e){izinYaz('iz_b',yok)}
   try{navigator.permissions.query({name:'microphone'}).then(function(p){izinYaz('iz_m',ad[p.state]||p.state)})
     .catch(function(){izinYaz('iz_m','sesli not denendiğinde sorulur')})}
   catch(e){izinYaz('iz_m','sesli not denendiğinde sorulur')}
@@ -703,13 +716,15 @@ function izinDurumlari(){
       var kb=es&&es.usage?(es.usage>1048576?(es.usage/1048576).toFixed(1)+' MB':Math.round(es.usage/1024)+' KB'):'0 KB';
       izinYaz('iz_k',(v?'korunuyor':'korunmuyor')+' · kullanılan '+kb);
     }).catch(function(){izinYaz('iz_k',v?'korunuyor':'korunmuyor')});
-  }).catch(function(){izinYaz('iz_k','bu tarayıcıda yok')})}
-  catch(e){izinYaz('iz_k','bu tarayıcıda yok')}
+  }).catch(function(){izinYaz('iz_k',iosMu()?'iPhone\u2019da ana ekrana eklenerek korunur':'bu tarayıcıda yok')})}
+  catch(e){izinYaz('iz_k',iosMu()?'iPhone\u2019da ana ekrana eklenerek korunur':'bu tarayıcıda yok')}
 }
 function izinIste(ne){
   if(ne==='bildirim'){
+    if(!('Notification' in window)){
+      toast(iosMu()?'Önce ana ekrana ekle, sonra o simgeden aç':'Bu tarayıcı bildirim vermiyor');return}
     try{Notification.requestPermission().then(function(){izinDurumlari();toast('Bildirim izni güncellendi')})}
-    catch(e){toast('Bu tarayıcı bildirim vermiyor')}
+    catch(e){toast('Bildirim izni alınamadı')}
   }
   if(ne==='mik'){
     if(!navigator.mediaDevices){toast('Mikrofona erişilemiyor');return}
@@ -719,7 +734,7 @@ function izinIste(ne){
   }
   if(ne==='kalici'){
     try{navigator.storage.persist().then(function(v){izinDurumlari();
-      toast(v?'Veriler korumaya alındı':'Tarayıcı korumayı vermedi')})}
+      toast(v?'Veriler korumaya alındı':(iosMu()?'iPhone bunu vermiyor; ana ekrana eklemek aynı işi görür':'Tarayıcı korumayı vermedi'))})}
     catch(e){toast('Bu tarayıcıda yok')}
   }
 }
