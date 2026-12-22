@@ -207,6 +207,21 @@ var TIMERS={};
 function bildirimIste(){
   try{if('Notification' in window&&Notification.permission==='default')Notification.requestPermission()}catch(e){}
 }
+/* Android Chrome new Notification() kabul etmiyor, service worker üzerinden gösteriyoruz */
+function bildirimGoster(baslik,govde,etiket){
+  var ops={body:govde,tag:etiket,icon:'icon.svg',badge:'icon.svg'};
+  try{
+    if(!('Notification' in window)||Notification.permission!=='granted'){toast('Hatırlatma: '+govde);return}
+    if(navigator.serviceWorker&&navigator.serviceWorker.ready){
+      navigator.serviceWorker.ready.then(function(r){return r.showNotification(baslik,ops)})
+        .catch(function(){
+          try{new Notification(baslik,ops)}catch(e){toast('Hatırlatma: '+govde)}
+        });
+      return;
+    }
+    new Notification(baslik,ops);
+  }catch(e){toast('Hatırlatma: '+govde)}
+}
 function alarmKur(){
   var k=pgun(),it=plan(k).items,simdi=Date.now();
   for(var i=0;i<it.length;i++){
@@ -215,11 +230,7 @@ function alarmKur(){
     (function(x){
       TIMERS[x.id]=setTimeout(function(){
         delete TIMERS[x.id];
-        try{
-          if('Notification' in window&&Notification.permission==='granted')
-            new Notification('Günlük Takip',{body:x.t,tag:x.id});
-          else toast('Hatırlatma: '+x.t);
-        }catch(e){toast('Hatırlatma: '+x.t)}
+        bildirimGoster('Günlük Takip',x.t,x.id);
         if(navigator.vibrate)navigator.vibrate([120,70,120]);
       },Math.min(x.alarm-simdi,2147483000));
     })(x);
