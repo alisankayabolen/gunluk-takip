@@ -103,7 +103,7 @@ details.ac .bd li{margin-bottom:6px}
 .yeni button{flex:0 0 auto;padding:11px 16px;background:var(--card2);border:1px solid var(--line);border-radius:12px;font-size:17px}
 .tb{display:flex;gap:6px;margin-bottom:9px;flex-wrap:wrap}
 .tb button{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:7px 11px;font-size:14px;min-width:38px}
-.ed{min-height:110px;background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:12px;font-size:15px;line-height:1.5;outline:none;color:var(--txt)}
+.ed{min-height:220px;background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:12px;font-size:15px;line-height:1.5;outline:none;color:var(--txt)}
 .ed:empty:before{content:attr(data-ph);color:var(--dim2)}
 .ed mark{background:#f0a24b;color:#241506;border-radius:3px;padding:0 2px}
 .ed u{text-underline-offset:3px}
@@ -130,8 +130,9 @@ details.ac .bd li{margin-bottom:6px}
 .bar i.sp{background:#5bc08c}
 .msg{margin-top:12px;background:var(--smoke-soft);border:1px solid #f0a24b33;border-radius:12px;padding:10px 12px;font-size:14px;color:#dfe3ec}
 .sheet{position:fixed;inset:0;background:#000a;display:flex;align-items:flex-end;justify-content:center;z-index:50}
-.sheet .inner{background:var(--card);width:100%;max-width:480px;border-radius:22px 22px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
-.sheet h3{margin:0 0 14px;font-size:17px}
+.sheet .inner{position:relative;max-height:88vh;overflow-y:auto;-webkit-overflow-scrolling:touch;background:var(--card);width:100%;max-width:480px;border-radius:22px 22px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+.sheet h3{margin:0 0 14px;font-size:17px;padding-right:34px}
+.sheet-x{position:absolute;top:12px;right:12px;font-size:17px;color:var(--dim);padding:5px 9px;border-radius:10px;background:var(--card2);z-index:2}
 .hist{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
 .hist:last-child{border:none}
 .toast{position:fixed;bottom:96px;left:50%;transform:translateX(-50%);background:#e8eaf0;color:#11141a;
