@@ -1,5 +1,5 @@
-const C='gunluk-v3';
-const SHELL=['./','./index.html','./style.css','./app.js','./plan.js','./boot.js','./manifest.webmanifest','./icon.svg'];
+const C='gunluk-v4';
+const SHELL=['./','./index.html','./style.css','./app.js','./plan.js','./muzik.js','./boot.js','./manifest.webmanifest','./icon.svg'];
 self.addEventListener('install',function(e){
   e.waitUntil(caches.open(C).then(function(c){return c.addAll(SHELL)}).then(function(){return self.skipWaiting()}).catch(function(){}));
 });
