@@ -6,6 +6,13 @@ if(!S.muzik)S.muzik={ens:['Keman'],parcalar:[],seanslar:[],haftaHedef:210};
   if(!m.seanslar)m.seanslar=[];
   if(!m.haftaHedef)m.haftaHedef=210;
 })();
+var ORKESTRA=[
+ ['Yaylılar',['Keman','Viyola','Viyolonsel','Kontrbas','Arp']],
+ ['Tahta üflemeliler',['Flüt','Pikolo','Obua','İngiliz kornosu','Klarnet','Bas klarnet','Fagot','Kontrfagot']],
+ ['Bakır üflemeliler',['Korno','Trompet','Trombon','Bas trombon','Tuba']],
+ ['Vurmalılar',['Timpani','Trampet','Zil','Marimba','Ksilofon','Perküsyon']],
+ ['Klavye ve diğer',['Piyano','Çelesta','Org','Klavsen','Gitar','Şan']]
+];
 var DURUM=[['yeni','Yeni'],['calisiyorum','Çalışıyorum'],['akici','Akıcı'],['hazir','Konser hazır']];
 var ALAN=[['isinma','Isınma'],['teknik','Teknik'],['repertuar','Repertuar']];
 
@@ -94,8 +101,10 @@ function viewMuzik(){
 
   html+='<div class="row" style="gap:8px;margin-bottom:12px">'+
     '<button class="btn" style="flex:2" onclick="seansSheet()">+ Seans</button>'+
-    '<button class="btn ghost" style="flex:1" onclick="metronomSheet()">🎵</button>'+
-    '<button class="btn ghost" style="flex:1" onclick="akortSheet()">🎻</button></div>';
+    '<button class="btn ghost" style="flex:1;flex-direction:column;gap:2px;line-height:1.1" onclick="metronomSheet()">'+
+      '<span style="font-size:18px">🎵</span><span style="font-size:11px">Metronom</span></button>'+
+    '<button class="btn ghost" style="flex:1;flex-direction:column;gap:2px;line-height:1.1" onclick="akortSheet()">'+
+      '<span style="font-size:18px">🎻</span><span style="font-size:11px">Akort</span></button></div>';
 
   html+=onerHtml('Öneriler',muzikOneriler());
 
@@ -194,13 +203,27 @@ function bolumSil(id,bid){
 }
 
 /* ---------- müzik: seans ---------- */
+function ensSecenek(){
+  var ilk=mz().ens[0]||'Keman',h='',kullanilan=mz().ens.slice(),i,j;
+  if(kullanilan.length)h+='<optgroup label="Kullandıkların">'+kullanilan.map(function(e){
+    return '<option'+(e===ilk?' selected':'')+'>'+esc(e)+'</option>'}).join('')+'</optgroup>';
+  for(i=0;i<ORKESTRA.length;i++){
+    h+='<optgroup label="'+ORKESTRA[i][0]+'">';
+    for(j=0;j<ORKESTRA[i][1].length;j++){
+      var e=ORKESTRA[i][1][j];
+      if(kullanilan.indexOf(e)>=0)continue;
+      h+='<option>'+esc(e)+'</option>';
+    }
+    h+='</optgroup>';
+  }
+  return h+'<option value="__yeni">Başka…</option>';
+}
 var SEC_PARCA={},SEC_MHIS=4,SEANS_SES=[];
 function seansSheet(){
   SEC_PARCA={};SEC_MHIS=4;SEANS_SES=[];
   var h='<h3>Çalışma seansı</h3>'+
     '<div class="grid2"><label class="f"><span>Enstrüman</span><select id="ms_ens">'+
-      mz().ens.map(function(e){return '<option>'+esc(e)+'</option>'}).join('')+
-      '<option value="__yeni">Başka…</option></select></label>'+
+      ensSecenek()+'</select></label>'+
     '<label class="f"><span>Süre (dk)</span><input type="number" id="ms_dk" value="45"></label></div>'+
     '<label class="f"><span>Saat</span><input type="time" id="ms_saat" value="'+hm(Date.now())+'"></label>'+
     '<div class="tiny" style="margin-bottom:5px">Dakikalar nereye gitti (isteğe bağlı)</div>'+
@@ -262,8 +285,10 @@ function seansKaydet(){
   if(ens==='__yeni'){
     var y=prompt('Enstrüman adı');
     if(!y)return;
-    ens=y.trim();if(mz().ens.indexOf(ens)<0)mz().ens.push(ens);
+    ens=y.trim();
   }
+  if(ens&&mz().ens.indexOf(ens)<0)mz().ens.unshift(ens);
+  mz().ens=mz().ens.slice(0,8);
   var dk=+document.getElementById('ms_dk').value||0;
   if(dk<=0){toast('Süre gerek');return}
   var sa=document.getElementById('ms_saat').value,d=new Date();
@@ -287,27 +312,32 @@ function seansSil(t){
 }
 
 /* ---------- müzik: metronom ---------- */
-var ACTX=null,MET=null,MBPM=80,MVUR=4;
+var ACTX=null,MET=null,MBPM=80,MVUR=4,MVOL=0.9,MVARSAY=80;
 function actx(){if(!ACTX){try{ACTX=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}return ACTX}
 function metronomSheet(){
   sheet('<h3>Metronom</h3>'+
    '<div style="text-align:center;margin-bottom:10px"><span id="mt_bpm" style="font-size:48px;font-weight:700;letter-spacing:-.03em">'+MBPM+'</span>'+
    '<span class="unit"> BPM</span><div class="tiny" id="mt_vurus">&nbsp;</div></div>'+
    '<input type="range" min="40" max="240" value="'+MBPM+'" id="mt_slider" oninput="metBpm(this.value)" style="width:100%;margin-bottom:12px">'+
-   '<div class="row" style="gap:8px;margin-bottom:12px">'+
-     '<button class="btn sm ghost" style="flex:1" onclick="metBpm('+(MBPM-5)+',1)">−5</button>'+
-     '<button class="btn sm ghost" style="flex:1" onclick="metBpm('+(MBPM-1)+',1)">−1</button>'+
-     '<button class="btn sm ghost" style="flex:1" onclick="metBpm('+(MBPM+1)+',1)">+1</button>'+
-     '<button class="btn sm ghost" style="flex:1" onclick="metBpm('+(MBPM+5)+',1)">+5</button></div>'+
+   '<div class="row" style="gap:8px;margin-bottom:10px">'+
+     '<button class="btn sm ghost" style="flex:1" onclick="metAdim(-5)">−5</button>'+
+     '<button class="btn sm ghost" style="flex:1" onclick="metAdim(-1)">−1</button>'+
+     '<button class="btn sm ghost" style="flex:1" onclick="metAdim(1)">+1</button>'+
+     '<button class="btn sm ghost" style="flex:1" onclick="metAdim(5)">+5</button></div>'+
+   '<button class="btn ghost sm" style="width:100%;margin-bottom:12px" onclick="metSifirla()">Sıfırla ('+MVARSAY+' BPM)</button>'+
+   '<label class="f"><span>Ses seviyesi</span><input type="range" min="10" max="100" value="'+Math.round(MVOL*100)+'" oninput="MVOL=this.value/100" style="width:100%"></label>'+
    '<label class="f"><span>Ölçü (vuruş sayısı)</span><select id="mt_olcu" onchange="MVUR=+this.value">'+
      [2,3,4,5,6].map(function(n){return '<option value="'+n+'"'+(MVUR===n?' selected':'')+'>'+n+'/4</option>'}).join('')+
    '</select></label>'+
    '<button class="btn" id="mt_btn" onclick="metToggle()">Başlat</button>'+
-   '<button class="btn ghost" style="margin-top:8px" onclick="metTap()">Tempoya vur</button>'+
-   '<div class="tiny" style="margin-top:10px">Seans kaydederken parçanın yanındaki BPM kutusuna bu tempoyu yazarsan ilerlemeyi takip eder.</div>');
+   '<button class="btn ghost" style="margin-top:8px" onclick="metTap()">Elle vurarak tempo bul</button>'+
+   '<div class="tiny" style="margin-top:6px">Aklındaki ya da çalan parçanın ritmine göre bu düğmeye üst üste birkaç kez bas; aradaki süreden temposunu hesaplayıp BPM\u2019yi ona ayarlar. Kulaktan bildiğin bir tempoyu sayıya çevirmek için.</div>'+
+   '<div class="tiny" style="margin-top:8px">Seans kaydederken parçanın yanındaki BPM kutusuna bu tempoyu yazarsan ilerlemeyi takip eder.</div>');
   var s=document.querySelector('.sheet');
   if(s)s.onclick=function(e){if(e.target===s){metDur();s.remove()}};
 }
+function metAdim(d){metBpm(MBPM+d,1)}
+function metSifirla(){metBpm(MVARSAY,1);TAPS=[];toast(MVARSAY+' BPM')}
 function metBpm(v,guncelle){
   MBPM=Math.max(40,Math.min(240,Math.round(+v||80)));
   var e=document.getElementById('mt_bpm');if(e)e.textContent=MBPM;
@@ -330,11 +360,13 @@ function metToggle(){
   MET=setInterval(function(){
     while(sonraki<c.currentTime+0.15){
       var o=c.createOscillator(),g=c.createGain(),vur=sira%MVUR===0;
-      o.frequency.value=vur?1600:900;
+      o.type='square';
+      o.frequency.value=vur?1500:1000;
+      var tepe=Math.max(0.05,Math.min(1,MVOL))*(vur?1:0.65);
       g.gain.setValueAtTime(0.0001,sonraki);
-      g.gain.exponentialRampToValueAtTime(vur?0.5:0.28,sonraki+0.001);
-      g.gain.exponentialRampToValueAtTime(0.0001,sonraki+0.055);
-      o.connect(g);g.connect(c.destination);o.start(sonraki);o.stop(sonraki+0.06);
+      g.gain.exponentialRampToValueAtTime(tepe,sonraki+0.002);
+      g.gain.exponentialRampToValueAtTime(0.0001,sonraki+0.075);
+      o.connect(g);g.connect(c.destination);o.start(sonraki);o.stop(sonraki+0.08);
       var v=sira%MVUR+1;
       setTimeout(function(v){return function(){var e=document.getElementById('mt_vurus');
         if(e)e.textContent='● '.repeat(v)+'○ '.repeat(Math.max(0,MVUR-v))}}(v),Math.max(0,(sonraki-c.currentTime)*1000));
