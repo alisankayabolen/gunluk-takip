@@ -537,6 +537,14 @@ function donemOzet(bas,bit){
   var gunSayi=Math.max(1,Math.min(Math.ceil((Math.min(bit,Date.now())-bas)/MS),9999));
   if(bas===0)gunSayi=Math.max(1,Object.keys(gunMap()).length);
   o.cig=cig.length; o.cigGun=cig.length/gunSayi; o.maliyet=cig.length*adetFiyat();
+  var mu=(S.muzik&&S.muzik.seanslar?S.muzik.seanslar:[]).filter(function(x){return x.t>=bas&&x.t<bit});
+  o.muzDk=mu.reduce(function(a,b){return a+(b.dk||0)},0); o.muzN=mu.length;
+  o.muzHis=mu.length?ortHis(mu):null;
+  var msay={},mi,mj;
+  for(mi=0;mi<mu.length;mi++){var mpl=mu[mi].parcalar||[];
+    for(mj=0;mj<mpl.length;mj++){var pp=parca&&parca(mpl[mj].pid);
+      if(pp)msay[pp.ad]=(msay[pp.ad]||0)+1}}
+  o.muzParca=null;var men=0;for(var mk in msay){if(msay[mk]>men){men=msay[mk];o.muzParca=mk}}
   var sp=S.spor.filter(function(x){return x.t>=bas&&x.t<bit});
   o.sporDk=sp.reduce(function(a,b){return a+(b.dk||0)},0); o.sporN=sp.length;
   o.sporHis=sp.length?ortHis(sp):null;
@@ -591,7 +599,9 @@ function viewOzet(){
     '<div class="stat"><div class="k">Plan</div><div class="v">'+
       (bu.planTop?Math.round(bu.planBitti/bu.planTop*100)+'%':'—')+
       '<span class="tiny"> '+bu.planBitti+'/'+bu.planTop+'</span></div></div>'+
-    '<div class="stat"><div class="k">Sigara tutarı</div><div class="v">'+Math.round(bu.maliyet)+' '+S.set.cur+'</div></div>'+
+    (S.set.modMuzik
+      ?'<div class="stat"><div class="k">Müzik</div><div class="v">'+bu.muzDk+' dk '+(on?fark(bu.muzDk,on.muzDk):'')+'</div></div>'
+      :'<div class="stat"><div class="k">Sigara tutarı</div><div class="v">'+Math.round(bu.maliyet)+' '+S.set.cur+'</div></div>')+
     '</div>';
   var sat=[];
   sat.push('Toplam '+bu.cig+' sigara, günde ortalama '+bu.cigGun.toFixed(1)+'.');
@@ -599,6 +609,13 @@ function viewOzet(){
     (bu.sporTur?', en çok '+bu.sporTur.toLowerCase():'')+
     (bu.sporHis?'; ortalama keyif '+bu.sporHis.toFixed(1)+'/5':'')+'.');
   else sat.push('Bu dönemde spor kaydı yok.');
+  if(S.set.modMuzik){
+    if(bu.muzN)sat.push(bu.muzN+' müzik seansı, '+bu.muzDk+' dakika'+
+      (bu.muzParca?', en çok '+bu.muzParca:'')+
+      (bu.muzHis?'; ortalama keyif '+bu.muzHis.toFixed(1)+'/5':'')+'.');
+    else sat.push('Bu dönemde müzik kaydı yok.');
+  }
+  if(S.set.modMuzik)sat.push('Sigara tutarı '+Math.round(bu.maliyet)+' '+S.set.cur+'.');
   if(bu.planTop)sat.push(bu.planTop+' maddenin '+bu.planBitti+' tanesi bitti'+
     (bu.enErtelenen?'; en çok ertelenen madde "'+esc(bu.enErtelenen)+'" ('+bu.planDevir+' kez)':'')+'.');
   if(S.set.period&&bu.reglGun)sat.push(bu.reglGun+' gün regl kaydı var.');
@@ -762,7 +779,31 @@ function kapatSheet(){
   if(f){try{f()}catch(e){}}
   var s=document.querySelector('.sheet');if(s)s.remove();
 }
-function sesAc(){try{var c=actx();if(c&&c.state==='suspended')c.resume()}catch(e){}}
+function sesKanali(tip){try{if(navigator.audioSession)navigator.audioSession.type=tip||'playback'}catch(e){}}
+function sesAc(){try{sesKanali('playback');var c=actx();if(c&&c.state==='suspended')c.resume()}catch(e){}}
+/* mikrofon gereken her yerde önce izni sor, verilmişse sorma */
+function mikKontrol(){
+  return new Promise(function(res){
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+      toast('Bu tarayıcıda mikrofon kullanılamıyor');res(false);return;
+    }
+    var sor=function(){
+      sesKanali('play-and-record');
+      navigator.mediaDevices.getUserMedia({audio:true}).then(function(st){
+        st.getTracks().forEach(function(t){t.stop()});res(true);
+      }).catch(function(){
+        toast('Mikrofon izni yok. Adres çubuğundaki kilit simgesinden açabilirsin.');res(false);
+      });
+    };
+    try{
+      navigator.permissions.query({name:'microphone'}).then(function(p){
+        if(p.state==='granted'){res(true);return}
+        if(p.state==='denied'){toast('Mikrofon engellenmiş. Adres çubuğundaki kilit simgesinden açman gerekiyor.');res(false);return}
+        sor();
+      }).catch(sor);
+    }catch(e){sor()}
+  });
+}
 function sheetSaat(){
   sheet('<h3>Geçmiş saat için sigara ekle</h3><label class="f"><span>Saat</span><input type="time" id="s_t" value="'+hm(Date.now())+'"></label>'+
     '<button class="btn" onclick="saatEkle()">Ekle</button>');
