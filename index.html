@@ -98,6 +98,18 @@ details.ac .bd li{margin-bottom:6px}
 .note{border-radius:14px;padding:12px;margin-bottom:8px;font-size:13.5px;color:#d8dbe4;
   background:var(--period-soft);border:1px solid #e8637f44}
 .note b{display:block;margin-bottom:4px;color:var(--txt);font-size:14.5px}
+.turler{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tur{background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:13px 6px;font-size:13px;font-weight:550;text-align:center}
+.tur span{display:block;font-size:20px;margin-bottom:3px}
+.tur:active{transform:scale(.97)}
+.hisler{display:flex;gap:6px}
+.his{flex:1;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:9px 2px;font-size:19px;text-align:center}
+.his small{display:block;font-size:10px;color:var(--dim2);margin-top:2px;font-weight:550}
+.his.on{border-color:var(--ok);background:#5bc08c1a}
+.his.on small{color:var(--ok)}
+.oner{background:#5bc08c14;border:1px solid #5bc08c3d;border-radius:14px;padding:12px;font-size:14px;color:#dbe6df;margin-bottom:8px}
+.oner b{display:block;color:var(--txt);margin-bottom:3px}
+.bar i.sp{background:#5bc08c}
 .msg{margin-top:12px;background:var(--smoke-soft);border:1px solid #f0a24b33;border-radius:12px;padding:10px 12px;font-size:14px;color:#dfe3ec}
 .sheet{position:fixed;inset:0;background:#000a;display:flex;align-items:flex-end;justify-content:center;z-index:50}
 .sheet .inner{background:var(--card);width:100%;max-width:480px;border-radius:22px 22px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
@@ -131,8 +143,10 @@ details.ac .bd li{margin-bottom:6px}
 /* ---------- veri ---------- */
 var KEY='sigara-regl-v1';
 var VAR={goal:12,perPack:20,packPrice:95,cur:'₺',cycle:28,plen:5,period:true,motive:'data',intent:'takip'};
-var S={cigs:[],sleeps:[],periods:[],tags:{},set:Object.assign({},VAR)};
+var S={cigs:[],sleeps:[],periods:[],tags:{},spor:[],sporEk:[],set:Object.assign({},VAR)};
 try{var raw=localStorage.getItem(KEY);if(raw){var p=JSON.parse(raw);S=Object.assign(S,p);S.set=Object.assign({},VAR,p.set||{})}}catch(e){}
+if(!S.spor)S.spor=[];
+if(!S.sporEk)S.sporEk=[];
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){KAYIT=false}}
 var KAYIT=true;
 try{localStorage.setItem('__test__','1');localStorage.removeItem('__test__')}catch(e){KAYIT=false}
@@ -273,6 +287,94 @@ function mesajUret(){
   return L[Math.floor(Math.random()*L.length)];
 }
 
+/* ---------- spor ---------- */
+var TURLER=[['Yürüyüş','🚶'],['Koşu','🏃'],['Bisiklet','🚴'],['Yüzme','🏊'],['Fitness','🏋️'],['Pilates','🤸'],
+            ['Yoga','🧘'],['Futbol','⚽'],['Tenis','🎾'],['Dans','💃'],['Diğer','➕']];
+var HIS=[[1,'😣','Zor'],[2,'😮‍💨','Yorgun'],[3,'😐','İdare'],[4,'🙂','İyi'],[5,'😄','Harika']];
+var KUVVET=['Fitness','Pilates'];
+function haftaBasi(ts){var d=new Date(ts);var g=(d.getDay()+6)%7;d.setHours(0,0,0,0);d.setDate(d.getDate()-g);return d.getTime()}
+function sporSirali(){return S.spor.slice().sort(function(a,b){return b.t-a.t})}
+function sporHaftaDk(ts){var hb=haftaBasi(ts||Date.now()),bit=hb+7*MS;
+  return S.spor.filter(function(x){return x.t>=hb&&x.t<bit}).reduce(function(a,b){return a+(b.dk||0)},0)}
+function sporGunDk(){var m={};for(var i=0;i<S.spor.length;i++){var k=ymd(S.spor[i].t);m[k]=(m[k]||0)+(S.spor[i].dk||0)}return m}
+function ortHis(list){if(!list.length)return null;
+  return list.reduce(function(a,b){return a+(b.his||3)},0)/list.length}
+function sporOneriler(){
+  var o=[],l=sporSirali(),hafta=sporHaftaDk(),son=l[0];
+  if(!l.length){o.push(['Henüz kayıt yok','İlk birkaç kaydından sonra burada sana özel öneriler çıkmaya başlar. Dünya Sağlık Örgütü haftada 150 dakika öneriyor ama her hareket sayılıyor, 10 dakikalık yürüyüş de.']);return o}
+  var gecen=Math.floor((Date.now()-son.t)/MS);
+  if(gecen>=10)o.push(['Araya '+gecen+' gün girmiş','Dönüşü hafif tut: 20 dakikalık bir yürüyüş ya da normalde yaptığının yarısı. Zorlamadan başlamak devam etmeyi kolaylaştırır.']);
+  if(son.his<=2)o.push(['Son seans zorlu geçmiş','Bir sonrakinde süreyi 10 dakika kıs ya da tempoyu düşür. Üst üste zorlu geçen seanslar bırakmanın en sık sebebi.']);
+  var ayniTur=l.slice(0,3).filter(function(x){return x.tur===son.tur});
+  if(ayniTur.length===3&&ortHis(ayniTur)>=4)
+    o.push([son.tur+' iyi gidiyor','Son üç seansın da iyi geçmiş. İstersen süreyi biraz artır: '+Math.round(son.dk*1.1)+' dakika. Tek seferde büyük sıçrama yerine küçük artışlar daha iyi oturuyor.']);
+  if(hafta>0&&hafta<150)o.push(['Bu hafta '+hafta+' dakika','150 dakikaya '+(150-hafta)+' dakika kaldı; iki kısa yürüyüş yeter. Yetişmezse de sorun değil, sıfırdan iyisi her zaman var.']);
+  if(hafta>=150)o.push(['Bu hafta '+hafta+' dakika','Haftalık öneriyi geçtin. Bu tempoyu korumak, artırmaktan daha değerli.']);
+  var sonBes=l.slice(0,5);
+  if(sonBes.length===5&&sonBes.every(function(x){return x.tur===son.tur}))
+    o.push(['Hep '+son.tur.toLowerCase(),'Beş seanstır aynı tür. Haftada bir farklı şey denemek hem sıkılmayı hem aynı bölgeyi yormayı azaltır.']);
+  var ikiHafta=l.filter(function(x){return Date.now()-x.t<14*MS});
+  if(ikiHafta.length>=3&&!ikiHafta.some(function(x){return KUVVET.indexOf(x.tur)>=0}))
+    o.push(['Kuvvet çalışması görünmüyor','Son iki haftada fitness ya da pilates kaydın yok. Haftada iki gün, 15 dakikalık kısa setler bile sayılıyor.']);
+  var sabah=l.filter(function(x){return new Date(x.t).getHours()<12}),
+      aksam=l.filter(function(x){return new Date(x.t).getHours()>=17});
+  if(sabah.length>=3&&aksam.length>=3){
+    var fs=ortHis(sabah),fa=ortHis(aksam);
+    if(fs-fa>=0.7)o.push(['Sabah seansların daha iyi geçiyor','Sabah ortalaman '+fs.toFixed(1)+', akşam '+fa.toFixed(1)+' (5 üzerinden). Sıkışırsan sabahı tercih etmek işine yarayabilir.']);
+    if(fa-fs>=0.7)o.push(['Akşam seansların daha iyi geçiyor','Akşam ortalaman '+fa.toFixed(1)+', sabah '+fs.toFixed(1)+' (5 üzerinden). Programı buna göre kurmak daha kolay gelebilir.']);
+  }
+  var gm=gunMap(),sg=sporGunDk(),ile=[],siz=[];
+  for(var k in gm){ (sg[k]?ile:siz).push(gm[k]) }
+  if(ile.length>=3&&siz.length>=3){
+    var a=ile.reduce(function(x,y){return x+y},0)/ile.length, b=siz.reduce(function(x,y){return x+y},0)/siz.length;
+    if(Math.abs(a-b)>=1)o.push(['Spor ve sigara','Spor yaptığın günlerde günde ortalama '+a.toFixed(1)+', yapmadığın günlerde '+b.toFixed(1)+' sigara. '+(a<b?'Fark sana çalışıyor.':'Kayıtların şimdilik böyle, birkaç hafta sonra daha net olur.')]);
+  }
+  if(S.set.period){
+    var reglS=l.filter(function(x){return reglGunMu(ymd(x.t))}),digerS=l.filter(function(x){return !reglGunMu(ymd(x.t))});
+    if(reglS.length>=3&&digerS.length>=3&&ortHis(digerS)-ortHis(reglS)>=0.7&&reglGunMu(ymd(new Date())))
+      o.push(['Bugün regl günü','Kayıtlarına göre bu dönemde seanslar biraz daha zor geçiyor. Hafif tempo ya da kısa bir yürüyüş bugün daha iyi oturabilir.']);
+  }
+  return o.slice(0,3);
+}
+
+/* ---------- sigara ve regl önerileri ---------- */
+function sigaraOneriler(){
+  var o=[];
+  if(S.set.motive==='off'||S.cigs.length<20)return o;
+  var saat={},i;
+  for(i=0;i<S.cigs.length;i++){var h=new Date(S.cigs[i]).getHours();saat[h]=(saat[h]||0)+1}
+  var enH=null,enN=0;
+  for(var h2 in saat){if(saat[h2]>enN){enN=saat[h2];enH=+h2}}
+  if(enH!==null)o.push(['En yoğun saatin '+p2(enH)+':00','Tüm kayıtlarının yaklaşık %'+Math.round(enN/S.cigs.length*100)+' kadarı bu saat diliminde. '+
+    (S.set.intent==='takip'?'Bilgi olarak dursun.':'O saate kısa bir yürüyüş ya da başka bir iş koymak, aralığı kendiliğinden açıyor.')]);
+  var g=kapali().slice(-14),farklar=[];
+  for(i=0;i<g.length;i++){var ilk=S.cigs.filter(function(x){return x>=g[i].bas&&x<g[i].bit}).sort(function(a,b){return a-b})[0];
+    if(ilk)farklar.push(ilk-g[i].bas)}
+  if(farklar.length>=5){var ort=farklar.reduce(function(a,b){return a+b},0)/farklar.length;
+    o.push(['Günün ilk sigarası','Gün başladıktan ortalama '+sure(ort)+' sonra. '+
+      (S.set.intent==='takip'?'':'İlk sigarayı geciktirmek, gün içindeki toplamı en çok düşüren tek değişiklik olarak biliniyor.')]);}
+  return o.slice(0,2);
+}
+function reglOneriler(){
+  var o=[],bgn=ymd(new Date()),f=faz(bgn);
+  if(!f)return o;
+  var say={},k,t,i;
+  for(k in S.tags){ if(!reglGunMu(k))continue; t=S.tags[k]||[];
+    for(i=0;i<t.length;i++)say[t[i]]=(say[t[i]]||0)+1 }
+  var enT=null,enN=0;
+  for(k in say){if(say[k]>enN){enN=say[k];enT=k}}
+  if(f==='Regl'&&enT&&enN>=3)o.push(['Regl günlerinde en sık işaretlediğin: '+enT.toLowerCase(),
+    enN+' gün kaydetmişsin. Bugünü planlarken bunu hesaba katmak işini kolaylaştırabilir.']);
+  if(f==='PMS')o.push(['PMS aralığındasın','Tahmini regl '+(sonrakiRegl()?Math.max(0,dfark(bgn,sonrakiRegl())):'birkaç')+' gün sonra. Takvimde bu günlere ağır bir şey koymamak çoğu kişiye iyi geliyor.']);
+  if(f==='Gecikme')o.push(['Beklenen tarih geçti','Tek seferlik gecikme sık görülür; stres, uykusuzluk, hastalık ve yoğun egzersiz döngüyü kaydırabilir.']);
+  return o.slice(0,2);
+}
+function onerHtml(baslik,list){
+  if(!list.length)return '';
+  return '<div class="card"><h2>'+baslik+'</h2>'+list.map(function(x){
+    return '<div class="oner"><b>'+x[0]+'</b>'+x[1]+'</div>'}).join('')+'</div>';
+}
+
 /* ---------- regl: veri notları ---------- */
 function dongüler(){var p=reglSirali(),d=[];
   for(var i=1;i<p.length;i++){var f=dfark(p[i-1].start,p[i].start);if(f>10&&f<90)d.push(f)}return d}
@@ -347,19 +449,20 @@ var TAGS=['Kramp','Baş ağrısı','Şişkinlik','Yorgunluk','Sinirli','Keyifli'
 function render(){
   var v=document.getElementById('view'),u=KAYIT?'':uyariHtml();
   if(TAB==='sigara')v.innerHTML=u+viewSigara();
+  else if(TAB==='spor')v.innerHTML=u+viewSpor();
   else if(TAB==='regl')v.innerHTML=u+viewRegl();
   else if(TAB==='ozet')v.innerHTML=u+viewOzet();
   else v.innerHTML=u+viewAyar();
   document.getElementById('hd').textContent=
-    TAB==='sigara'?'Sigara':TAB==='regl'?'Regl':TAB==='ozet'?'Özet':'Ayarlar';
+    TAB==='sigara'?'Sigara':TAB==='spor'?'Spor':TAB==='regl'?'Regl':TAB==='ozet'?'Özet':'Ayarlar';
   var b=bugun();
   document.getElementById('hdsub').textContent=
     TAB==='sigara'?('Gün '+hm(b.bas)+'\u2019de başladı · uykuya kadar sürer'):'';
   tabs();
 }
 function tabs(){
-  var t=[['sigara','🚬','Sigara'],['regl','🌸','Regl'],['ozet','📊','Özet'],['ayar','⚙️','Ayarlar']];
-  if(!S.set.period)t.splice(1,1);
+  var t=[['sigara','🚬','Sigara'],['spor','🏃','Spor'],['regl','🌸','Regl'],['ozet','📊','Özet'],['ayar','⚙️','Ayarlar']];
+  if(!S.set.period)t.splice(2,1);
   document.getElementById('tabs').innerHTML=t.map(function(x){
     return '<button class="t'+(TAB===x[0]?' on':'')+'" onclick="go(\''+x[0]+'\')"><span class="ic">'+x[1]+'</span>'+x[2]+'</button>'
   }).join('');
@@ -407,8 +510,81 @@ function viewSigara(){
       '<i style="height:'+(x.n/mx*100)+'%"></i><b>'+x.d.getDate()+'</b></div>'}).join('')+'</div>';
   if(ort!==null)html+='<div class="muted" style="margin-top:10px">7 günlük ortalama <b style="color:var(--txt)">'+ort.toFixed(1)+'</b> adet/gün · seri: hedefin altında '+hedefSeri()+' gün</div>';
   html+='</div>';
+  html+=onerHtml('Öneriler',sigaraOneriler());
   return html;
 }
+
+/* --- spor --- */
+function viewSpor(){
+  var l=sporSirali(),hafta=sporHaftaDk(),gecen=l.length?Math.floor((Date.now()-l[0].t)/MS):null;
+  var html='<div class="card"><div class="row"><div><div class="big">'+hafta+'</div>'+
+    '<div class="unit">dakika · bu hafta</div></div><div style="text-align:right">'+
+    (l.length?('<div class="muted">son hareket</div><div style="font-size:17px;font-weight:600">'+
+      (gecen===0?'bugün':gecen===1?'dün':gecen+' gün önce')+'</div>'):'<div class="muted">ilk kaydını gir</div>')+
+    '</div></div>'+
+    '<div style="margin-top:14px"><div style="height:7px;background:var(--card2);border-radius:99px;overflow:hidden">'+
+    '<div style="height:100%;width:'+Math.min(100,hafta/150*100)+'%;background:var(--ok)"></div></div>'+
+    '<div class="tiny" style="margin-top:6px">haftalık 150 dakika önerisi · her hareket sayılır</div></div></div>';
+
+  html+='<div class="card"><h2>Ne yaptın</h2><div class="turler">'+
+    TURLER.map(function(t){return '<button class="tur" onclick="sporSheet(\''+t[0]+'\')"><span>'+t[1]+'</span>'+t[0]+'</button>'}).join('')+
+    '</div></div>';
+
+  html+=onerHtml('Öneriler',sporOneriler());
+
+  var sg=sporGunDk(),d=[],t0=new Date();
+  for(var i=13;i>=0;i--){var dd=new Date(t0.getFullYear(),t0.getMonth(),t0.getDate()-i);d.push({d:dd,n:sg[ymd(dd)]||0})}
+  var mx=Math.max(30,Math.max.apply(null,d.map(function(x){return x.n})));
+  html+='<div class="card"><h2>Son 14 gün (dakika)</h2><div class="bars">'+
+    d.map(function(x,j){return '<div class="bar'+(j===d.length-1?' today':'')+'"><em>'+(x.n||'')+'</em>'+
+      '<i class="sp" style="height:'+(x.n/mx*100)+'%"></i><b>'+x.d.getDate()+'</b></div>'}).join('')+'</div></div>';
+
+  if(l.length)html+='<div class="card"><h2>Son kayıtlar</h2>'+l.slice(0,8).map(function(x){
+    var dd=new Date(x.t),h=HIS.filter(function(y){return y[0]===x.his})[0];
+    return '<div class="hist"><span>'+(h?h[1]+' ':'')+x.tur+' · '+x.dk+' dk'+
+      '<span class="tiny"> '+dd.getDate()+' '+AY[dd.getMonth()]+' '+hm(x.t)+'</span>'+
+      (x.not?'<div class="tiny" style="margin-top:2px">'+x.not+'</div>':'')+'</span>'+
+      '<button class="tiny" style="color:#e8637f" onclick="sporSil('+x.t+')">sil</button></div>'}).join('')+'</div>';
+  return html;
+}
+var SEC_HIS=4;
+function sporSheet(tur){
+  SEC_HIS=4;
+  var ozel=tur==='Diğer';
+  var h='<h3>'+(ozel?'Başka bir aktivite':tur)+'</h3>';
+  if(ozel){
+    var ek=S.sporEk.length?'<div class="chips" style="margin-bottom:12px">'+S.sporEk.map(function(x){
+      return '<button class="chip" onclick="document.getElementById(\'s_tur\').value=\''+x+'\'">'+x+'</button>'}).join('')+'</div>':'';
+    h+=ek+'<label class="f"><span>Aktivite adı</span><input id="s_tur" placeholder="örn. kürek, tırmanış"></label>';
+  }
+  h+='<div class="grid2"><label class="f"><span>Süre (dakika)</span><input type="number" id="s_dk" value="30"></label>'+
+     '<label class="f"><span>Saat</span><input type="time" id="s_saat" value="'+hm(Date.now())+'"></label></div>'+
+     '<label class="f"><span>Nasıl hissettin</span></label><div class="hisler">'+
+     HIS.map(function(x){return '<button class="his'+(x[0]===4?' on':'')+'" onclick="hisSec('+x[0]+',this)">'+x[1]+'<small>'+x[2]+'</small></button>'}).join('')+
+     '</div><label class="f" style="margin-top:14px"><span>Not (isteğe bağlı)</span><input id="s_not" placeholder="dizim ağrıdı, tempo iyiydi…"></label>'+
+     '<button class="btn" onclick="sporKaydet(\''+tur+'\')">Kaydet</button>';
+  sheet(h);
+}
+function hisSec(v,el){SEC_HIS=v;
+  var b=el.parentNode.getElementsByTagName('button');
+  for(var i=0;i<b.length;i++)b[i].className='his';
+  el.className='his on';
+}
+function sporKaydet(tur){
+  if(tur==='Diğer'){var v=(document.getElementById('s_tur').value||'').trim();
+    if(!v){toast('Aktivite adı gerek');return}
+    tur=v.charAt(0).toUpperCase()+v.slice(1);
+    if(S.sporEk.indexOf(tur)<0){S.sporEk.unshift(tur);S.sporEk=S.sporEk.slice(0,6)}}
+  var dk=+document.getElementById('s_dk').value||0;
+  if(dk<=0){toast('Süre gerek');return}
+  var sa=document.getElementById('s_saat').value,d=new Date();
+  if(sa){var a=sa.split(':');d.setHours(+a[0],+a[1],0,0);
+    if(d.getTime()>Date.now()+3600000)d=new Date(d.getTime()-MS)}
+  S.spor.push({t:d.getTime(),tur:tur,dk:dk,his:SEC_HIS,not:(document.getElementById('s_not').value||'').trim()});
+  save();kapatSheet();render();
+  toast(SEC_HIS>=4?'Kaydedildi, iyi gitmiş':'Kaydedildi');
+}
+function sporSil(t){S.spor=S.spor.filter(function(x){return x.t!==t});save();render();toast('Silindi')}
 
 /* --- regl --- */
 function viewRegl(){
@@ -453,6 +629,8 @@ function viewRegl(){
     '<span><i class="dot" style="border:1px dashed var(--period)"></i>tahmin</span>'+
     '<span><i class="dot" style="box-shadow:inset 0 0 0 1px #5bc08c"></i>doğurgan (tahmini)</span>'+
     '<span><i class="dot" style="background:var(--smoke)"></i>sigara sayısı</span></div></div>';
+
+  html+=onerHtml('Öneriler',reglOneriler());
 
   var nt=reglNotlar();
   if(nt.length)html+='<div class="card"><h2>Verine göre dikkat çekenler</h2>'+
