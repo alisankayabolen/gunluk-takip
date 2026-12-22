@@ -100,7 +100,11 @@ function sesSheet(){
     '<div class="tiny" style="margin-top:10px">Yazıya çevirme internet ister ve konuşmayı tarayıcının servisine gönderir. Ses kaydı telefonundan çıkmaz.</div>');
 }
 function sesBasla(mod){
+  mikKontrol().then(function(tamam){if(tamam)sesBasla2(mod)});
+}
+function sesBasla2(mod){
   kapatSheet();SRMETIN='';
+  sesKanali('play-and-record');
   var h='<h3>Kayıtta</h3><div class="rec"><i></i> dinleniyor…</div>'+
     '<div id="s_canli" class="ed" style="min-height:80px;margin-bottom:12px" data-ph="konuştukça buraya yazılır"></div>'+
     '<button class="btn" onclick="sesBitir(\''+mod+'\')">Bitir ve ekle</button>'+
@@ -125,7 +129,6 @@ function sesBasla(mod){
     }catch(e){toast('Konuşma tanıma başlatılamadı')}}
   }
   if(mod==='ses'||mod==='ikisi'){
-    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){toast('Mikrofona erişilemiyor');return}
     navigator.mediaDevices.getUserMedia({audio:true}).then(function(st){
       MRC=[];MR=new MediaRecorder(st);
       MR.ondataavailable=function(e){if(e.data&&e.data.size)MRC.push(e.data)};
@@ -139,12 +142,13 @@ function sesBasla(mod){
         }).catch(function(){toast('Ses kaydedilemedi')});
       };
       MR.start();
-    }).catch(function(){toast('Mikrofon izni verilmedi')});
+    }).catch(function(){toast('Mikrofon açılamadı')});
   }
 }
 function sesBitir(mod){
   if(SR){try{SR.stop()}catch(e){}SR=null}
   if(MR&&MR.state!=='inactive'){try{MR.stop()}catch(e){}MR=null}
+  sesKanali('playback');
   var el=document.getElementById('s_canli'),metin=el?el.textContent.trim():SRMETIN.trim();
   kapatSheet();
   if(metin&&(mod==='yazi'||mod==='ikisi'))notaEkle(metin);
@@ -238,6 +242,7 @@ function alarmKur(){
 function alarmSesi(){
   var c=actx&&actx();if(!c)return false;
   try{
+    sesKanali('playback');
     if(c.state==='suspended')c.resume();
     var t=c.currentTime;
     for(var i=0;i<4;i++){
@@ -444,14 +449,17 @@ function takvimHtml(){
     var kk=ymd(new Date(y,m,g2)),pp=S.plan[kk],
         it=pp&&pp.items?pp.items:[],kalan=it.filter(function(x){return !x.ok}).length,
         notVar=pp&&((pp.not&&pp.not.replace(/<[^>]*>/g,'').trim())||(pp.medya&&pp.medya.length));
-    var cls='cd'+(kk===bgn?' today':'')+(kk===k?' per':'');
+    var cls='cd'+(kk===bgn?' today':'')+(kk===k?' per':''),isaret=[];
+    if(it.length)isaret.push(kalan?String(kalan):'✓');
+    if(notVar)isaret.push('✳');
     html+='<button class="'+cls+'" onclick="takvimGun(\''+kk+'\')">'+g2+
-      (it.length?'<s>'+(kalan?kalan:'✓')+'</s>':(notVar?'<s>·</s>':''))+'</button>';
+      (isaret.length?'<s>'+isaret.join(', ')+'</s>':'')+'</button>';
   }
   html+='</div><div class="legend">'+
     '<span><i class="dot" style="background:var(--period)"></i>seçili gün</span>'+
     '<span><i class="dot" style="background:var(--smoke)"></i>kalan madde sayısı</span>'+
-    '<span>✓ o günün maddeleri bitmiş</span></div>'+
+    '<span>✳ o günde not ya da fotoğraf var</span>'+
+    '<span>✓ maddeleri bitmiş</span></div>'+
     '<div class="tiny" style="margin-top:8px">İleri bir güne dokunup oraya madde ya da not bırakabilirsin.</div></div>';
   return html;
 }

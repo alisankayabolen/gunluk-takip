@@ -262,7 +262,9 @@ function seansSesKayit(){
   if(MSREC&&MSREC.state==='recording'){
     MSREC.stop();if(d)d.textContent='kayıt işleniyor…';return;
   }
-  if(!navigator.mediaDevices){toast('Mikrofona erişilemiyor');return}
+  mikKontrol().then(function(tamam){
+  if(!tamam){if(d)d.textContent='mikrofon izni gerekiyor';return}
+  sesKanali('play-and-record');
   navigator.mediaDevices.getUserMedia({audio:true}).then(function(st){
     var parts=[];MSREC=new MediaRecorder(st);
     MSREC.ondataavailable=function(e){if(e.data&&e.data.size)parts.push(e.data)};
@@ -278,7 +280,8 @@ function seansSesKayit(){
     };
     MSREC.start();
     if(d)d.textContent='kayıtta… bitirmek için aynı düğmeye bas';
-  }).catch(function(){toast('Mikrofon izni verilmedi')});
+  }).catch(function(){toast('Mikrofon açılamadı')});
+  });
 }
 function seansKaydet(){
   var ens=document.getElementById('ms_ens').value;
@@ -313,7 +316,7 @@ function seansSil(t){
 
 /* ---------- müzik: metronom ---------- */
 var ACTX=null,MET=null,MBPM=80,MVUR=4,MVOL=0.9,MVARSAY=80;
-function actx(){if(!ACTX){try{ACTX=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}return ACTX}
+function actx(){if(!ACTX){try{sesKanali('playback');ACTX=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}return ACTX}
 function metronomSheet(){
   sheet('<h3>Metronom</h3>'+
    '<div style="text-align:center;margin-bottom:10px"><span id="mt_bpm" style="font-size:48px;font-weight:700;letter-spacing:-.03em">'+MBPM+'</span>'+
@@ -353,7 +356,11 @@ function metToggle(){
   var b=document.getElementById('mt_btn');
   if(MET){metDur();if(b)b.textContent='Başlat';return}
   var c=actx();if(!c){toast('Ses motoru açılamadı');return}
+  sesKanali('playback');
   if(c.state==='suspended')c.resume();
+  setTimeout(function(){
+    if(c.state!=='running')toast('Ses açılamadı; telefonun sesini ve sessize alma düğmesini kontrol et');
+  },400);
   var sira=0,sonraki=c.currentTime+0.1;
   MET=setInterval(function(){
     while(sonraki<c.currentTime+0.15){
@@ -404,6 +411,7 @@ function refSes(hz,el){
   var c=actx();if(!c)return;
   if(AKREF){try{AKREF.o.stop()}catch(e){}try{if(AKREF.o2)AKREF.o2.stop()}catch(e){}AKREF=null}
   if(!hz)return;
+  sesKanali('playback');
   if(c.state==='suspended')c.resume();
   var o=c.createOscillator(),g=c.createGain();
   o.type='triangle';o.frequency.value=hz;
@@ -423,8 +431,10 @@ function akVol(v){
 function akortToggle(){
   var b=document.getElementById('ak_btn');
   if(AK){akortDur();if(b)b.textContent='Mikrofonu aç';return}
-  if(!navigator.mediaDevices){toast('Mikrofona erişilemiyor');return}
   var c=actx();if(!c)return;
+  mikKontrol().then(function(tamam){
+  if(!tamam)return;
+  sesKanali('play-and-record');
   navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}}).then(function(st){
     AKSTREAM=st;
     if(c.state==='suspended')c.resume();
@@ -447,11 +457,13 @@ function akortToggle(){
         i.style.background=Math.abs(cent)<6?'var(--ok)':Math.abs(cent)<20?'var(--smoke)':'var(--period)'}
     },110);
     if(b)b.textContent='Mikrofonu kapat';
-  }).catch(function(){toast('Mikrofon izni verilmedi')});
+  }).catch(function(){toast('Mikrofon açılamadı')});
+  });
 }
 function akortDur(){
   if(AK){clearInterval(AK);AK=null}
   if(AKSTREAM){AKSTREAM.getTracks().forEach(function(t){t.stop()});AKSTREAM=null}
+  sesKanali('playback');
 }
 function perdeBul(buf,sr){
   var SIZE=buf.length,rms=0,i,j;
