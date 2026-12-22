@@ -320,6 +320,7 @@ function render(){
     TAB==='sigara'?('Gün '+hm(b.bas)+'\u2019de başladı · uykuya kadar sürer'):'';
   tabs();
   if(TAB==='plan'){medyaGoster();alarmKur()}
+  if(TAB==='ayar')izinDurumlari();
 }
 function tabs(){
   var t=[['plan','📝','Plan'],['sigara','🚬','Sigara'],['spor','🏃','Spor'],['regl','🌸','Regl'],['ozet','📊','Özet']];
@@ -508,11 +509,95 @@ function viewRegl(){
 }
 
 /* --- özet --- */
+var DONEM='hafta';
+function donemAralik(tip){
+  var n=new Date();
+  if(tip==='hafta'){var b=haftaBasi(Date.now());
+    return {bas:b,bit:b+7*MS,onBas:b-7*MS,onBit:b,ad:'Bu hafta',onAd:'geçen haftaya'}}
+  if(tip==='ay'){
+    var b=new Date(n.getFullYear(),n.getMonth(),1).getTime(),
+        bit=new Date(n.getFullYear(),n.getMonth()+1,1).getTime(),
+        ob=new Date(n.getFullYear(),n.getMonth()-1,1).getTime();
+    return {bas:b,bit:bit,onBas:ob,onBit:b,ad:AY[n.getMonth()],onAd:'geçen aya'}}
+  return {bas:0,bit:Date.now()+MS,onBas:null,onBit:null,ad:'Tüm zamanlar',onAd:null};
+}
+function donemOzet(bas,bit){
+  var o={},i,k;
+  var cig=S.cigs.filter(function(t){return t>=bas&&t<bit});
+  var gunSayi=Math.max(1,Math.min(Math.ceil((Math.min(bit,Date.now())-bas)/MS),9999));
+  if(bas===0)gunSayi=Math.max(1,Object.keys(gunMap()).length);
+  o.cig=cig.length; o.cigGun=cig.length/gunSayi; o.maliyet=cig.length*adetFiyat();
+  var sp=S.spor.filter(function(x){return x.t>=bas&&x.t<bit});
+  o.sporDk=sp.reduce(function(a,b){return a+(b.dk||0)},0); o.sporN=sp.length;
+  o.sporHis=sp.length?ortHis(sp):null;
+  var say={};for(i=0;i<sp.length;i++)say[sp[i].tur]=(say[sp[i].tur]||0)+(sp[i].dk||0);
+  o.sporTur=null;var en=0;for(k in say){if(say[k]>en){en=say[k];o.sporTur=k}}
+  o.planTop=0;o.planBitti=0;o.enErtelenen=null;
+  var enD=0;
+  for(k in S.plan){
+    var t=fromYmd(k).getTime();if(t<bas||t>=bit)continue;
+    var it=S.plan[k].items||[];
+    o.planTop+=it.length;
+    for(i=0;i<it.length;i++){
+      if(it[i].ok)o.planBitti++;
+      if((it[i].devir||0)>enD){enD=it[i].devir;o.enErtelenen=it[i].t}
+    }
+  }
+  o.planDevir=enD;
+  o.reglGun=0;
+  if(S.set.period&&bas>0){
+    for(var d=new Date(bas);d.getTime()<Math.min(bit,Date.now()+MS);d.setDate(d.getDate()+1))
+      if(reglGunMu(ymd(d)))o.reglGun++;
+  }
+  o.gunSayi=gunSayi;
+  return o;
+}
+function fark(a,b,ters){
+  if(b===null||b===undefined||(!a&&!b))return '';
+  var d=a-b,yuzde=b?Math.round(d/b*100):null;
+  if(Math.abs(d)<0.01)return '<span class="tiny">değişmedi</span>';
+  var iyi=ters?d<0:d>0;
+  return '<span class="tiny" style="color:'+(iyi?'var(--ok)':'#e8637f')+'">'+(d>0?'▲':'▼')+' '+
+    (yuzde!==null?Math.abs(yuzde)+'%':Math.abs(d).toFixed(1))+'</span>';
+}
 function viewOzet(){
-  var m=gunMap(),keys=Object.keys(m),top=kapali();
+  var m=gunMap(),keys=Object.keys(m);
   var toplam=S.cigs.length, o7=ortGunluk(7), o30=ortGunluk(30);
   var gunlukMaliyet=(o7||0)*adetFiyat();
-  var html='';
+  var D=donemAralik(DONEM),bu=donemOzet(D.bas,D.bit),
+      on=D.onBas!==null?donemOzet(D.onBas,D.onBit):null;
+  var html='<div class="tb" style="margin-bottom:12px">'+
+    [['hafta','Bu hafta'],['ay','Bu ay'],['tum','Tümü']].map(function(x){
+      return '<button onclick="DONEM=\''+x[0]+'\';render()" style="flex:1'+
+        (DONEM===x[0]?';background:var(--card);border-color:var(--dim2);color:var(--txt)':'')+'">'+x[1]+'</button>'
+    }).join('')+'</div>';
+
+  html+='<div class="card"><h2>'+D.ad+'</h2><div class="grid2">'+
+    '<div class="stat"><div class="k">Sigara / gün</div><div class="v">'+bu.cigGun.toFixed(1)+' '+
+      (on?fark(bu.cigGun,on.cigGun,true):'')+'</div></div>'+
+    '<div class="stat"><div class="k">Spor</div><div class="v">'+bu.sporDk+' dk '+
+      (on?fark(bu.sporDk,on.sporDk):'')+'</div></div>'+
+    '<div class="stat"><div class="k">Plan</div><div class="v">'+
+      (bu.planTop?Math.round(bu.planBitti/bu.planTop*100)+'%':'—')+
+      '<span class="tiny"> '+bu.planBitti+'/'+bu.planTop+'</span></div></div>'+
+    '<div class="stat"><div class="k">Sigara tutarı</div><div class="v">'+Math.round(bu.maliyet)+' '+S.set.cur+'</div></div>'+
+    '</div>';
+  var sat=[];
+  sat.push('Toplam '+bu.cig+' sigara, günde ortalama '+bu.cigGun.toFixed(1)+'.');
+  if(bu.sporN)sat.push(bu.sporN+' spor seansı, '+bu.sporDk+' dakika'+
+    (bu.sporTur?', en çok '+bu.sporTur.toLowerCase():'')+
+    (bu.sporHis?'; ortalama keyif '+bu.sporHis.toFixed(1)+'/5':'')+'.');
+  else sat.push('Bu dönemde spor kaydı yok.');
+  if(bu.planTop)sat.push(bu.planTop+' maddenin '+bu.planBitti+' tanesi bitti'+
+    (bu.enErtelenen?'; en çok ertelenen madde "'+esc(bu.enErtelenen)+'" ('+bu.planDevir+' kez)':'')+'.');
+  if(S.set.period&&bu.reglGun)sat.push(bu.reglGun+' gün regl kaydı var.');
+  if(on&&bu.sporDk&&on.sporDk&&bu.cigGun&&on.cigGun){
+    var ds=bu.sporDk-on.sporDk,dc=bu.cigGun-on.cigGun;
+    if(ds>0&&dc<0)sat.push('Spor '+D.onAd+' göre artmış, sigara düşmüş.');
+    else if(ds<0&&dc>0)sat.push('Spor '+D.onAd+' göre azalmış, sigara artmış.');
+  }
+  html+='<div class="ins" style="margin-top:12px">'+sat.join(' ')+'</div></div>';
+
   html+='<div class="grid2">'+
     '<div class="stat"><div class="k">7 gün ort.</div><div class="v">'+(o7!==null?o7.toFixed(1):'—')+'</div></div>'+
     '<div class="stat"><div class="k">30 gün ort.</div><div class="v">'+(o30!==null?o30.toFixed(1):'—')+'</div></div>'+
@@ -520,9 +605,9 @@ function viewOzet(){
     '<div class="stat"><div class="k">Yıllık</div><div class="v">'+Math.round(gunlukMaliyet*365)+' '+S.set.cur+'</div></div>'+
     '</div>';
   if(o7!==null&&o30!==null){
-    var fark=o7-o30;
-    html+='<div class="ins">Son 7 gün, 30 günlük ortalamana göre <b>'+(fark>0?'+':'')+fark.toFixed(1)+'</b> adet/gün. '+
-      (fark<-0.3?'Düşüşte.':fark>0.3?'Artışta.':'Sabit gidiyor.')+'</div>';
+    var f2=o7-o30;
+    html+='<div class="ins">Son 7 gün, 30 günlük ortalamana göre <b>'+(f2>0?'+':'')+f2.toFixed(1)+'</b> adet/gün. '+
+      (f2<-0.3?'Düşüşte.':f2>0.3?'Artışta.':'Sabit gidiyor.')+'</div>';
   }
   if(S.set.period){
     var fo=fazOrt(),sira=['Regl','Foliküler','Yumurtlama','Luteal','PMS'],var_=[];
@@ -573,7 +658,54 @@ function viewAyar(){
    '<button class="btn" onclick="disaAktar()" style="margin-bottom:8px">⬇︎ Yedek al (JSON)</button>'+
    '<button class="btn" onclick="iceAktar()" style="margin-bottom:8px">⬆︎ Yedekten yükle</button>'+
    '<button class="btn ghost" onclick="sifirla()" style="color:#e8637f">Tüm verileri sil</button>'+
-   '<div class="tiny" style="margin-top:10px">Veriler yalnızca bu tarayıcıda saklanır, hiçbir yere gönderilmez. Telefon değiştirirken yedek al. Yedek metinleri, maddeleri ve sayıları kapsar; fotoğraf ve ses kayıtları cihazda ayrı bir alanda durur, yedeğe girmez.</div></div>';
+   '<div class="tiny" style="margin-top:10px">Veriler yalnızca bu tarayıcıda saklanır, hiçbir yere gönderilmez. Telefon değiştirirken yedek al. Yedek metinleri, maddeleri ve sayıları kapsar; fotoğraf ve ses kayıtları cihazda ayrı bir alanda durur, yedeğe girmez.</div></div>'+
+   izinKart();
+}
+function izinKart(){
+  return '<div class="card"><h2>İzinler</h2>'+
+   '<div class="it"><div class="tx">Bildirim<div class="mt" id="iz_b">kontrol ediliyor…</div></div>'+
+     '<div class="ops"><button class="btn sm ghost" onclick="izinIste(\'bildirim\')">Aç</button></div></div>'+
+   '<div class="it"><div class="tx">Mikrofon<div class="mt" id="iz_m">kontrol ediliyor…</div></div>'+
+     '<div class="ops"><button class="btn sm ghost" onclick="izinIste(\'mik\')">Aç</button></div></div>'+
+   '<div class="it"><div class="tx">Verilerin korunması<div class="mt" id="iz_k">kontrol ediliyor…</div></div>'+
+     '<div class="ops"><button class="btn sm ghost" onclick="izinIste(\'kalici\')">Koru</button></div></div>'+
+   '<div class="tiny" style="margin-top:10px">Bildirim yalnızca uygulama içi hatırlatıcılar için, mikrofon yalnızca sesli not için kullanılır. '+
+   'Fotoğraf için ayrı izin gerekmez; telefonun kendi kamera uygulaması açılır. '+
+   'Verilerin korunması, yer sıkıştığında tarayıcının bu uygulamanın kayıtlarını silmemesini ister. '+
+   'Daha önce reddettiysen buradan açılmaz: Chrome\u2019da adres çubuğundaki kilit simgesi → İzinler yolundan düzeltmen gerekir.</div></div>';
+}
+function izinYaz(id,metin){var el=document.getElementById(id);if(el)el.textContent=metin}
+function izinDurumlari(){
+  var ad={granted:'verildi',denied:'reddedildi',prompt:'henüz sorulmadı',default:'henüz sorulmadı'};
+  try{izinYaz('iz_b',('Notification' in window)?(ad[Notification.permission]||Notification.permission):'bu tarayıcıda yok')}
+  catch(e){izinYaz('iz_b','bu tarayıcıda yok')}
+  try{navigator.permissions.query({name:'microphone'}).then(function(p){izinYaz('iz_m',ad[p.state]||p.state)})
+    .catch(function(){izinYaz('iz_m','sesli not denendiğinde sorulur')})}
+  catch(e){izinYaz('iz_m','sesli not denendiğinde sorulur')}
+  try{navigator.storage.persisted().then(function(v){
+    navigator.storage.estimate().then(function(es){
+      var kb=es&&es.usage?(es.usage>1048576?(es.usage/1048576).toFixed(1)+' MB':Math.round(es.usage/1024)+' KB'):'0 KB';
+      izinYaz('iz_k',(v?'korunuyor':'korunmuyor')+' · kullanılan '+kb);
+    }).catch(function(){izinYaz('iz_k',v?'korunuyor':'korunmuyor')});
+  }).catch(function(){izinYaz('iz_k','bu tarayıcıda yok')})}
+  catch(e){izinYaz('iz_k','bu tarayıcıda yok')}
+}
+function izinIste(ne){
+  if(ne==='bildirim'){
+    try{Notification.requestPermission().then(function(){izinDurumlari();toast('Bildirim izni güncellendi')})}
+    catch(e){toast('Bu tarayıcı bildirim vermiyor')}
+  }
+  if(ne==='mik'){
+    if(!navigator.mediaDevices){toast('Mikrofona erişilemiyor');return}
+    navigator.mediaDevices.getUserMedia({audio:true}).then(function(st){
+      st.getTracks().forEach(function(t){t.stop()});izinDurumlari();toast('Mikrofon izni verildi');
+    }).catch(function(){izinDurumlari();toast('Mikrofon izni verilmedi')});
+  }
+  if(ne==='kalici'){
+    try{navigator.storage.persist().then(function(v){izinDurumlari();
+      toast(v?'Veriler korumaya alındı':'Tarayıcı korumayı vermedi')})}
+    catch(e){toast('Bu tarayıcıda yok')}
+  }
 }
 
 /* ---------- eylemler ---------- */
