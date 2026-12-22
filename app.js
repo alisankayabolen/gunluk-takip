@@ -515,9 +515,13 @@ function viewRegl(){
 }
 
 /* --- özet --- */
-var DONEM='hafta';
+var DONEM='gun';
 function donemAralik(tip){
   var n=new Date();
+  if(tip==='gun'){
+    var b=bugun(),g=kapali(),onc=g.length?g[g.length-1]:null;
+    return {bas:b.bas,bit:Date.now()+60000,onBas:onc?onc.bas:null,onBit:onc?onc.bit:null,ad:'Bugün',onAd:'düne'};
+  }
   if(tip==='hafta'){var b=haftaBasi(Date.now());
     return {bas:b,bit:b+7*MS,onBas:b-7*MS,onBit:b,ad:'Bu hafta',onAd:'geçen haftaya'}}
   if(tip==='ay'){
@@ -540,8 +544,9 @@ function donemOzet(bas,bit){
   o.sporTur=null;var en=0;for(k in say){if(say[k]>en){en=say[k];o.sporTur=k}}
   o.planTop=0;o.planBitti=0;o.enErtelenen=null;
   var enD=0;
+  var kBas=ymd(new Date(bas||Date.now())),kBit=ymd(new Date(Math.min(bit,Date.now())));
   for(k in S.plan){
-    var t=fromYmd(k).getTime();if(t<bas||t>=bit)continue;
+    if(bas!==0&&(k<kBas||k>kBit))continue;
     var it=S.plan[k].items||[];
     o.planTop+=it.length;
     for(i=0;i<it.length;i++){
@@ -573,7 +578,7 @@ function viewOzet(){
   var D=donemAralik(DONEM),bu=donemOzet(D.bas,D.bit),
       on=D.onBas!==null?donemOzet(D.onBas,D.onBit):null;
   var html='<div class="tb" style="margin-bottom:12px">'+
-    [['hafta','Bu hafta'],['ay','Bu ay'],['tum','Tümü']].map(function(x){
+    [['gun','Bugün'],['hafta','Hafta'],['ay','Ay'],['tum','Tümü']].map(function(x){
       return '<button onclick="DONEM=\''+x[0]+'\';render()" style="flex:1'+
         (DONEM===x[0]?';background:var(--card);border-color:var(--dim2);color:var(--txt)':'')+'">'+x[1]+'</button>'
     }).join('')+'</div>';
@@ -743,9 +748,21 @@ function izinIste(ne){
 function ekle(){S.cigs.push(Date.now());save();if(navigator.vibrate)navigator.vibrate(12);
   SONMESAJ=mesajUret();render()}
 function geri(){if(!S.cigs.length)return;var mx=Math.max.apply(null,S.cigs);S.cigs.splice(S.cigs.indexOf(mx),1);save();render();toast('Geri alındı')}
-function sheet(h){var d=document.createElement('div');d.className='sheet';d.onclick=function(e){if(e.target===d)d.remove()};
-  d.innerHTML='<div class="inner">'+h+'</div>';document.body.appendChild(d);return d}
-function kapatSheet(){var s=document.querySelector('.sheet');if(s)s.remove()}
+var SHEET_KAPAT=null;
+function sheet(h,onKapat){
+  kapatSheet();
+  SHEET_KAPAT=onKapat||null;
+  var d=document.createElement('div');d.className='sheet';
+  d.onclick=function(e){if(e.target===d)kapatSheet()};
+  d.innerHTML='<div class="inner"><button class="sheet-x" onclick="kapatSheet()" aria-label="Kapat">✕</button>'+h+'</div>';
+  document.body.appendChild(d);return d;
+}
+function kapatSheet(){
+  var f=SHEET_KAPAT;SHEET_KAPAT=null;
+  if(f){try{f()}catch(e){}}
+  var s=document.querySelector('.sheet');if(s)s.remove();
+}
+function sesAc(){try{var c=actx();if(c&&c.state==='suspended')c.resume()}catch(e){}}
 function sheetSaat(){
   sheet('<h3>Geçmiş saat için sigara ekle</h3><label class="f"><span>Saat</span><input type="time" id="s_t" value="'+hm(Date.now())+'"></label>'+
     '<button class="btn" onclick="saatEkle()">Ekle</button>');
