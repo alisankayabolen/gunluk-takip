@@ -1,6 +1,6 @@
 /* ---------- veri ---------- */
 var KEY='sigara-regl-v1';
-var VAR={goal:12,perPack:20,packPrice:95,cur:'₺',cycle:28,plen:5,period:true,motive:'data',intent:'takip',gunSonu:'21:30'};
+var VAR={goal:12,perPack:20,packPrice:95,cur:'₺',cycle:28,plen:5,period:true,motive:'data',intent:'takip',gunSonu:'21:30',modSigara:true,modSpor:true,modMuzik:true};
 var S={cigs:[],sleeps:[],periods:[],tags:{},spor:[],sporEk:[],plan:{},set:Object.assign({},VAR)};
 try{var raw=localStorage.getItem(KEY);if(raw){var p=JSON.parse(raw);S=Object.assign(S,p);S.set=Object.assign({},VAR,p.set||{})}}catch(e){}
 if(!S.spor)S.spor=[];
@@ -308,13 +308,14 @@ var TAGS=['Kramp','Baş ağrısı','Şişkinlik','Yorgunluk','Sinirli','Keyifli'
 function render(){
   var v=document.getElementById('view'),u=KAYIT?'':uyariHtml();
   if(TAB==='plan')v.innerHTML=u+viewPlan();
+  else if(TAB==='muzik')v.innerHTML=u+viewMuzik();
   else if(TAB==='sigara')v.innerHTML=u+viewSigara();
   else if(TAB==='spor')v.innerHTML=u+viewSpor();
   else if(TAB==='regl')v.innerHTML=u+viewRegl();
   else if(TAB==='ozet')v.innerHTML=u+viewOzet();
   else v.innerHTML=u+viewAyar();
   document.getElementById('hd').textContent=
-    TAB==='plan'?'Plan':TAB==='sigara'?'Sigara':TAB==='spor'?'Spor':TAB==='regl'?'Regl':TAB==='ozet'?'Özet':'Ayarlar';
+    TAB==='plan'?'Plan':TAB==='muzik'?'Müzik':TAB==='sigara'?'Sigara':TAB==='spor'?'Spor':TAB==='regl'?'Regl':TAB==='ozet'?'Özet':'Ayarlar';
   var b=bugun();
   document.getElementById('hdsub').textContent=
     TAB==='sigara'?('Gün '+hm(b.bas)+'\u2019de başladı · uykuya kadar sürer'):'';
@@ -323,8 +324,13 @@ function render(){
   if(TAB==='ayar')izinDurumlari();
 }
 function tabs(){
-  var t=[['plan','📝','Plan'],['sigara','🚬','Sigara'],['spor','🏃','Spor'],['regl','🌸','Regl'],['ozet','📊','Özet']];
-  if(!S.set.period)t.splice(3,1);
+  var t=[['plan','📝','Plan']];
+  if(S.set.modMuzik)t.push(['muzik','🎻','Müzik']);
+  if(S.set.modSigara)t.push(['sigara','🚬','Sigara']);
+  if(S.set.modSpor)t.push(['spor','🏃','Spor']);
+  if(S.set.period)t.push(['regl','🌸','Regl']);
+  t.push(['ozet','📊','Özet']);
+  if(TAB!=='ayar'&&!t.some(function(x){return x[0]===TAB}))TAB='plan';
   document.getElementById('tabs').innerHTML=t.map(function(x){
     return '<button class="t'+(TAB===x[0]?' on':'')+'" onclick="go(\''+x[0]+'\')"><span class="ic">'+x[1]+'</span>'+x[2]+'</button>'
   }).join('');
@@ -650,6 +656,16 @@ function viewAyar(){
    '<div class="sep"></div>'+
    '<label class="f"><span>Varsayılan döngü (gün) — kayıt yoksa kullanılır</span><input type="number" id="a_cyc" value="'+S.set.cycle+'" oninput="ayar()"></label>'+
    '<label class="f"><span>Varsayılan regl süresi (gün)</span><input type="number" id="a_plen" value="'+S.set.plen+'" oninput="ayar()"></label>'+
+   '<label class="f"><span>Görünecek sekmeler</span></label>'+
+   '<div class="grid2" style="margin-bottom:12px">'+
+     '<label class="f" style="margin:0"><span>Müzik</span><select id="a_mz" onchange="ayar()">'+
+       '<option value="1"'+(S.set.modMuzik?' selected':'')+'>Açık</option><option value="0"'+(!S.set.modMuzik?' selected':'')+'>Kapalı</option></select></label>'+
+     '<label class="f" style="margin:0"><span>Sigara</span><select id="a_sg" onchange="ayar()">'+
+       '<option value="1"'+(S.set.modSigara?' selected':'')+'>Açık</option><option value="0"'+(!S.set.modSigara?' selected':'')+'>Kapalı</option></select></label>'+
+     '<label class="f" style="margin:0"><span>Spor</span><select id="a_sp" onchange="ayar()">'+
+       '<option value="1"'+(S.set.modSpor?' selected':'')+'>Açık</option><option value="0"'+(!S.set.modSpor?' selected':'')+'>Kapalı</option></select></label>'+
+     '<label class="f" style="margin:0"><span>Haftalık müzik hedefi (dk)</span><input type="number" id="a_mh" value="'+(S.muzik?S.muzik.haftaHedef:210)+'" oninput="ayar()"></label>'+
+   '</div>'+
    '<label class="f"><span>Regl takibi</span><select id="a_per" onchange="ayar()">'+
      '<option value="1"'+(S.set.period?' selected':'')+'>Açık</option>'+
      '<option value="0"'+(!S.set.period?' selected':'')+'>Kapalı</option></select></label>'+
@@ -773,6 +789,10 @@ function ayar(){
   S.set.motive=document.getElementById('a_mot').value;
   S.set.intent=document.getElementById('a_int').value;
   S.set.gunSonu=document.getElementById('a_gs').value||'21:30';
+  S.set.modMuzik=document.getElementById('a_mz').value==='1';
+  S.set.modSigara=document.getElementById('a_sg').value==='1';
+  S.set.modSpor=document.getElementById('a_sp').value==='1';
+  if(S.muzik)S.muzik.haftaHedef=+document.getElementById('a_mh').value||210;
   save();tabs();
 }
 async function disaAktar(){
